@@ -1,17 +1,11 @@
+"""Strikte Radiusgrenzen wie in den ursprünglichen Diagrammen."""
 
-def f_df_filter(df, filter_Rp_ERadia, bubble_size, filter_argument):
-    
+def f_df_filter(df, filter_Rp_ERadia, filter_argument):
+    radius = df["Rp_ERadia"]
     if filter_argument == "<":
-
-        df = df.loc[df["Rp_ERadia"] < filter_Rp_ERadia]
-        max_größe = df["Rp_ERadia"].max()
-        df["marker_size"] = bubble_size * (df["Rp_ERadia"] / max_größe)
-        max_größe
-
+        mask = radius < filter_Rp_ERadia
     elif filter_argument == ">":
-        df = df.loc[df["Rp_ERadia"] > filter_Rp_ERadia]
-        max_größe = df["Rp_ERadia"].max()
-        df["marker_size"] = bubble_size * (df["Rp_ERadia"] / max_größe)
-        max_größe
-    
-    return(df, max_größe)
+        mask = radius > filter_Rp_ERadia
+    else:
+        raise ValueError(f"Unbekannter Vergleich: {filter_argument}")
+    return df.loc[mask & (radius > 0)].copy()

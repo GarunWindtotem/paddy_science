@@ -1,3 +1,16 @@
+# Python und Jupyter
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+.pytest_cache/
+
+# Lokale Ergebnisse
+/Exoplanets/output/
+/Yard-sale-model/output/
+/NEO/output/
+
+# R
 .Rproj.user
 .Rhistory
 .RData

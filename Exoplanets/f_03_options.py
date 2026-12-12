@@ -1,22 +1,19 @@
+"""Die vier ursprünglichen Ansichten und Radiusgrenzen in Erdradien."""
 
-def f_options():
-    bool_period_Earth = True
-    
-    return(bool_period_Earth)
+from typing import NamedTuple
 
 
-# bubble: Rp
-# y: Tday
-# x: Distance
+class Chart(NamedTuple):
+    title: str
+    x: str
+    operator: str
+    limit: int
+    solar_system: bool = False
 
-# Rp: Planet radius                                       [Jupiter Radia]
-# Mp: Planet mass                                         [Jupiter Masses]
-# Tday: Planet Dayside Temperature                        [Kelvin]
-# Teq: Planet equillibrium Temperature                    [Kelvin]
-# log10g_p Planet surface gravity                         [unknown - 1.0 = earth?]
-# Period Planet orbit period                              [days]
-# K_mag: K-band magnitude                                 [unknown - microns?]
-#    https://en.wikipedia.org/wiki/K_band_(infrared)
-# Distance: Star distance to earth                        [parsec]
-# Teff: Star Surface Temperature                          [Kelvin]
-# log10g_s: Star Surface Gravity                          [Kelvin]
+
+CHARTS = (
+    Chart("Kleine Planeten nach Entfernung", "Distance_LJ", "<", 2, True),
+    Chart("Planeten nach Schwerebeschleunigung am Stern", "log10g_s", "<", 100),
+    Chart("Kleine Planeten nach Schwerebeschleunigung am Stern", "log10g_s", "<", 2, True),
+    Chart("Große Planeten nach Schwerebeschleunigung am Stern", "log10g_s", ">", 7),
+)
