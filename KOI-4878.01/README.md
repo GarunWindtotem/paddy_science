@@ -2,6 +2,8 @@
 
 **KIC 11804437 · Sternbild Drache · Auswertung vom 16. Dezember 2026**
 
+Weiter zur [Blindsuche über alle Messdaten](blind/README.md). Sie untersucht, ob ein eigener Suchalgorithmus die drei Termine ohne Katalogvorgabe wiederfindet und welche weiteren Perioden auffallen.
+
 Wird der Stern an den drei erwarteten Terminen tatsächlich dunkler? In allen drei Zeitfenstern liegt die mittlere Helligkeit unter dem lokalen Vergleichswert. **Am 18. August 2010 ist der Abfall am deutlichsten. Am 10. November 2011 hängt die Tiefe stark davon ab, wie man den Helligkeitsverlauf vor und nach dem Ereignis berücksichtigt.** Die gemeinsame Verdunkelung ist interessant. Ob ein Planet vor dem Stern vorbeizog, bleibt offen.
 
 [Messpunkte](ergebnisse/messpunkte.csv) · [Rohzählwerte und Pixelsummen](ergebnisse/pixel_messwerte.csv) · [FITS-Quellen mit Prüfsummen](quellen.csv) · [NASA-Katalog](https://exoplanetarchive.ipac.caltech.edu/overview/KOI-4878)
