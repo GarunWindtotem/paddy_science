@@ -192,7 +192,8 @@ class Chart(QWidget):
         for q, t in self.events:
             px = self.xpixel(t)
             if a <= t <= b:
-                label = f"Q{q}" if span >= 40 else f"Q{q}  ·  {tdb(t):%d.%m.%Y}"
+                tag = "Lücke" if q is None else f"Q{q}"
+                label = tag if span >= 40 else f"{tag}  ·  {tdb(t):%d.%m.%Y}"
                 p.drawText(QRectF(px - 62, r.top() - 20, 124, 19), CENTER, label)
         bar = self.navigator()
         p.fillRect(bar, QColor("#eef3f8"))

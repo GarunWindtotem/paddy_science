@@ -68,10 +68,12 @@ def local_ppm(data, event, values, mean, relative):
     return 1e6 * (mean[idx[closest]] - base) / scale if scale > 0 else np.nan
 
 
-def export(path, data, bounds, values, mean, name, strict, relative, hours):
+def export(path, data, bounds, values, mean, name, strict, relative, hours, *, detrended=False):
     """Alle datierten Zeilen im Ausschnitt, auch wenn der Filter den Wert ausblendet."""
     unit = "ppm" if relative else SOURCES[name][1]
     description = f"{name}_{unit}_" + ("quality0" if strict else "alle")
+    if detrended:
+        description += "_trend72h"
     indices = np.flatnonzero((data.time >= bounds[0]) & (data.time <= bounds[1]))
 
     def decimal(x):

@@ -4,7 +4,7 @@
 
 Weiter zur [Blindsuche über alle Messdaten](blind/README.md). Sie untersucht, ob ein eigener Suchalgorithmus die drei Termine ohne Katalogvorgabe wiederfindet und welche weiteren Perioden auffallen.
 
-**Selbst nachsehen** · Das [Lichtkurvenprogramm für Windows](lichtkurve/README.md) öffnet alle 15 Quartale und kann die Kamerarohwerte, den kalibrierten Lichtfluss und gleitende Mittelwerte darstellen. Der [Fenstervergleich](lichtkurve/fenster.md) zeigt den Effekt der Glättung an echten Messungen.
+**Selbst nachsehen** · Im [Lichtkurvenprogramm für Windows](lichtkurve/README.md) kannst du alle 15 Quartale betrachten, im Periodendiagramm eine Spitze anklicken und die zugehörigen Lichtkurven übereinanderlegen. Der [Fenstervergleich](lichtkurve/fenster.md) zeigt den Effekt der Glättung an echten Messungen.
 
 **Weitere Spur** · Die [Untersuchung zu 316,855 Tagen](signal316/README.md) umfasst die Kamerapixel und eine bedingte Modellrechnung. Diese Folge hat andere Termine als die hier beschriebenen 449 Tage von KOI-4878.01.
 

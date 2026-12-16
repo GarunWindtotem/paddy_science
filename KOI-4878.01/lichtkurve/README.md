@@ -1,6 +1,48 @@
 # Kepler · Lichtkurven
 
-**Starte lokal `release\KeplerLichtkurve.exe` aus dem Ordner `KOI-4878.01`.** Für einen anderen Rechner bitte den gesamten Ordner `release` mit `_internal` und `originale` mitnehmen. Das Programm arbeitet offline. Die [Quellenliste](../quellen.csv) enthält die Prüfsummen aller 30 Archivprodukte. Die Originaldaten und die gebaute Windows-Version bleiben lokal.
+**Starte lokal `release\KeplerLichtkurve.exe` aus dem Ordner `KOI-4878.01`.** Für einen anderen Rechner die EXE mit `_internal`, `originale`, `blind` und `quellen.csv` mitnehmen. Das Programm arbeitet offline. Die [Quellenliste](../quellen.csv) enthält die Prüfsummen aller 30 Archivprodukte. Die Originaldaten und die gebaute Windows-Version bleiben lokal.
+
+## Ein erster Rundgang durch die drei Ansichten
+
+1. **Lichtkurve** zeigt die Helligkeit über vier Jahre. Wähle bei PDCSAP mit aktivem Qualitätsfilter **Trendbereinigt · 72 h**. Die Abschnitte liegen nun auf einer gemeinsamen Skala. Weiße Zwischenräume sind Beobachtungslücken.
+2. Öffne **Periodensuche** und klicke auf eine blaue Spitze. Jeder Punkt steht für eine mögliche Wiederholung. Unten siehst du sofort, welche Messungen sie erzeugen. Das dunkle Mittel gibt jedem verwertbaren Termin gleiches Gewicht. Wenn die Spitzen zu dicht stehen, zoome mit dem Mausrad oder wähle eine Tabellenzeile. Ein Doppelklick zeigt wieder alle Treffer.
+3. Probiere **449 Tage** und **Großansicht**. In der **Phasenfaltung** steht die erwartete Mitte jedes Termins bei null Stunden. Vergleiche **Suchtreffer** und **Katalog**. Verschiebe die Periode um sechs Stunden. Bei festem Bezugspunkt verschiebt sich die zweite erwartete Mitte um sechs Stunden, die dritte bereits um zwölf. Die Umgebung jedes Termins wird neu berechnet.
+4. Wähle einen Termin in der Tabelle. Seine Kurve wird hervorgehoben. Über **Termin in Lichtkurve öffnen** kommst du zum ursprünglichen Datum. Probiere das auch für die Lücke in Q10 beim 316-Tage-Beispiel. Aus einem fehlenden Wert lässt sich keine Helligkeit ableiten.
+
+![Angeklickte Spitze und dazugehörige Messkurven unter dem Periodendiagramm](ergebnisse/perioden.png)
+
+![Die überlagerten Termine des Katalogkandidaten mit gemeinsamer Zeitachse](ergebnisse/phasen.png)
+
+**Wissen** öffnet jeweils das zur Ansicht passende Kapitel. Die sechs bebilderten Abschnitte erklären Transit, Periodensuche, Faltung, Glättung, Datenquellen und Fehlalarme. Das vereinfachte Modell lässt sich getrennt von den Messdaten verändern.
+
+![Beispiel aus dem Wissensbereich mit um sechs Stunden verlängerter Periode](ergebnisse/wissen.png)
+
+## Woher kommen die Spitzen?
+
+Die **Blindsuche im Archiv** zeigt die [2.000 bestplatzierten Treffer](../blind/ergebnisse/treffer.csv) mit ihren genauen Perioden, Bezugszeiten und Fensterbreiten. Die Anzeige prüft dazu die SHA-256-Werte der 15 Lichtkurven, der Quellenliste und der Trefferdatei. Bei anderen Daten steht die eigene Suche zur Verfügung. Am Anfang ist als Beispiel bewusst der frühere 449-Tage-Treffer auf Rang 46 ausgewählt. Die Schnellwahltasten springen zum jeweils nächsten Listeneintrag im Abstand von höchstens 0,25 Tagen zur untersuchten Periode.
+
+Mit **BLS starten** berechnest du eine neue Suche in dem eingegebenen Periodenbereich. Die beiden Grenzen darüber gelten für diese Rechnung. Mit **Suche abbrechen** bleibt das vorherige Ergebnis erhalten. Die Berechnung verwendet stets korrigierten Lichtfluss mit Qualitätsflag 0, auch wenn die Lichtkurve gerade eine andere Messreihe zeigt.
+
+- Die Trendkorrektur vergleicht jeden Punkt mit dem Median in den 36 Stunden davor und danach. Sie verlangt mindestens 49 Messungen und trennt Quartale und Lücken über zwei Stunden.
+- Ein Helligkeitssprung nach einer Pause in Q17 dominierte bei einem ersten Versuch viele lange Perioden. Deshalb halten wir für BLS in **allen** Quartalen 36 Stunden Abstand zu den Grenzen und zu Pausen über sechs Stunden in der trendbereinigten Reihe. Bei diesem Stern bleiben von 44.463 Werten mit Trend noch 34.777 übrig. Diese Entscheidung fiel nach Sichtung der Daten.
+- [Box Least Squares](https://docs.astropy.org/en/stable/timeseries/bls.html) prüft regelmäßig wiederkehrende rechteckige Senken. Die Suche variiert die Dauer zwischen 2 und 16 Stunden, abhängig von der Periode. Die längste geprüfte Periode ist höchstens die halbe nutzbare Messspanne. Angezeigt werden bis zu 2.000 lokale Maxima mit mindestens drei abgedeckten Terminen. Der BLS-Suchwert ist die Tiefe geteilt durch ihren formalen Standardfehler. Er hat eine andere Skala als der Wert der Archivsuche.
+- Der Vergleich an exakten Mitten nutzt erneut alle unmarkierten PDCSAP-Messungen und bestimmt für jeden Termin eine eigene lokale Referenz. Die Archivsuche rundete die Mitten auf ein Zeitraster, BLS spart die Datenränder aus. Daher kann die Anzahl nutzbarer Termine in der Faltung abweichen. Die Anzeige nennt sie gesondert.
+
+Die **Tiefe** ist als Lichtverlust positiv angegeben. In der gezeichneten Kurve geht es dafür nach unten. Die Zahlen in der Tabelle beruhen auf den Einzelmessungen. Die Breite der gezeichneten Zeitabschnitte ist auf die halbe Suchdauer begrenzt. Sie ändert nur die Darstellung. Beim Suchtreffer verwenden wir für die Referenz zwei seitliche Fenster vom 0,75- bis zum 2,25-Fachen der Suchdauer, begrenzt durch den halben Umlauf. Beim Katalogvergleich gelten die [ursprünglichen Referenzbereiche](../README.md) von 9 bis 36 Stunden auf jeder Seite.
+
+Ein hoher Rang und ein Tal im Mittel können auch durch einzelne Ausreißer oder Störungen entstehen. Beide Verfahren verwenden dieselben Kepler-Aufnahmen. Eine unabhängige Bestätigung erfordert weitere Beobachtungen.
+
+## Ein konkreter Vergleich mit KIC 11804437
+
+Für den Probelauf in der Oberfläche waren 0,5 bis 735 Tage eingestellt. Die halbe nutzbare Messspanne begrenzte den Bereich auf rund 733,72 Tage. Die Suche prüfte 60.755 Perioden an 34.777 Messungen. Hier sind drei Beispiele aus der [exportierten BLS-Liste](ergebnisse/bls.csv).
+
+| Rang bei BLS | Periode | Termine der Suche | Termine der Faltung | Lichtverlust in der Faltung |
+|---:|---:|---:|---:|---:|
+| 1 | 96,04362 Tage | 5 | 10 | 39,3 ppm |
+| 31 | 316,88414 Tage | 3 | 3 | 78,1 ppm |
+| 66 | 449,01006 Tage | 3 | 3 | 91,7 ppm |
+
+Alle drei Beispiele nutzen hier 12-Stunden-Fenster. Beim ersten Treffer kommen in der Faltung fünf weitere verwertbare Termine dazu. Schau dir dort besonders die Unterschiede zwischen den Einzelkurven an. Bei einer erneuten Suche in einem engeren Bereich verändern sich die Abstände der geprüften Perioden und damit eventuell die Rangfolge.
 
 ![Q7 mit Messwerten, gleitendem Mittel und lokaler Referenz](ergebnisse/ansicht.png)
 
@@ -33,7 +75,7 @@ Wähle **Rohzählwerte · RAW_CNTS** und **Originaleinheit**. Die Zahlen sind di
 
 Das zentrierte Mittel verwendet eine Zeitspanne von 0,5 bis 96 Stunden. Lücken von mehr als zwei Stunden und Quartalswechsel beenden den jeweiligen Abschnitt. Das Programm verlangt 60 % der erwarteten Messungen und berechnet Mittelwerte nur an gültigen Messzeitpunkten. Auch beim Zoomen bleiben die Daten außerhalb des Ausschnitts in der Rechnung erhalten.
 
-**PNG** speichert das Diagramm. **CSV** speichert alle datierten Zeilen im Ausschnitt einschließlich der ausgefilterten Originalwerte und Qualitätsbits. Die beiden letzten Spalten zeigen die berechneten Anzeigewerte und Mittelwerte. Fehlende Werte bleiben leer. Der Export verwendet UTF-8 mit BOM, Semikolon als Feldtrenner und Dezimalkomma.
+**PNG** speichert das Diagramm der Lichtkurve oder die aktive Analyseansicht. **CSV** speichert in der Periodensuche die Trefferliste, in der Faltung alle erwarteten Termine mit Status, Tiefe, Einzelkurven und Mittel. In der Lichtkurve umfasst die CSV alle datierten Zeilen im Ausschnitt einschließlich der ausgefilterten Originalwerte und Qualitätsbits. Die beiden letzten Spalten zeigen die berechneten Anzeigewerte und Mittelwerte. Fehlende Werte bleiben leer. Der Export verwendet UTF-8 mit BOM, Semikolon als Feldtrenner und Dezimalkomma.
 
 ## Start aus dem Quellcode
 
@@ -44,7 +86,7 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r lichtkurve\requirements.txt
 .\.venv\Scripts\python.exe archiv.py
 .\.venv\Scripts\python.exe -m lichtkurve.app
-.\.venv\Scripts\python.exe -m unittest lichtkurve.test_daten lichtkurve.test_app
+.\.venv\Scripts\python.exe -m unittest discover -s lichtkurve -t .
 .\.venv\Scripts\python.exe -m lichtkurve.app --self-test
 ```
 

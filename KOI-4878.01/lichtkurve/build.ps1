@@ -21,6 +21,9 @@ try {
     if ($built -ne (Join-Path $root 'dist\KeplerLichtkurve')) { throw "Unerwarteter Ausgabepfad" }
     Move-Item -LiteralPath $built -Destination (Join-Path $root 'release')
     New-Item -ItemType Directory -Path 'release\originale' | Out-Null
+    New-Item -ItemType Directory -Path 'release\blind\ergebnisse' | Out-Null
+    Copy-Item -LiteralPath 'quellen.csv' -Destination 'release\quellen.csv'
+    Copy-Item -LiteralPath 'blind\ergebnisse\treffer.csv' -Destination 'release\blind\ergebnisse\treffer.csv'
     foreach ($row in (Import-Csv -LiteralPath 'quellen.csv')) {
         if ($row.file -notmatch '^kplr011804437-\d+_(llc\.fits|lpd-targ\.fits\.gz)$') { throw "Dateiname ungueltig" }
         Copy-Item -LiteralPath (Join-Path 'originale' $row.file) -Destination 'release\originale'
