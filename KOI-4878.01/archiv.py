@@ -20,10 +20,10 @@ def filename(q, pixels=False):
     return f"kplr011804437-{STAMP[q]}_" + ("lpd-targ.fits.gz" if pixels else "llc.fits")
 
 
-def products():
+def products(complete=False):
     for q in STAMP:
         yield q, "lightcurves", filename(q)
-        if q in (1, 6, 11):
+        if complete or q in (1, 6, 11):
             yield q, "target_pixel_files", filename(q, True)
 
 
@@ -31,10 +31,10 @@ def digest(path):
     return sha256(path.read_bytes()).hexdigest()
 
 
-def verify():
+def verify(complete=False):
     with MANIFEST.open(encoding="utf-8") as f:
         hashes = {row["file"]: row["sha256"] for row in csv.DictReader(f)}
-    for _, _, name in products():
+    for _, _, name in products(complete):
         if digest(DATA / name) != hashes[name]:
             raise ValueError(f"Prüfsumme falsch für {name}")
 
@@ -57,10 +57,10 @@ def load(product):
 if __name__ == "__main__":
     DATA.mkdir(exist_ok=True)
     with ThreadPoolExecutor(max_workers=4) as pool:
-        rows = list(pool.map(load, products()))
+        rows = list(pool.map(load, products(complete=True)))
     if not MANIFEST.exists():
         with MANIFEST.open("x", encoding="utf-8", newline="") as f:
             writer = csv.writer(f, lineterminator="\n")
             writer.writerow(["quarter", "file", "url", "bytes", "sha256"])
             writer.writerows(rows)
-    verify()
+    verify(complete=True)

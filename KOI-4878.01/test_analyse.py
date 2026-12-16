@@ -46,10 +46,11 @@ class Kepler(unittest.TestCase):
         cls.data = read_quarters()
 
     def test_integrity(self):
-        verify()
+        complete = all((DATA / name).is_file() for _, _, name in products(True))
+        verify(complete)
         # Diese Produkte haben CHECKSUM, aber kein DATASUM. Das Einerkomplement
         # direkt über die unveränderten 32-Bit-Wörter jedes FITS-Blocks prüfen.
-        for _, _, name in products():
+        for _, _, name in products(complete):
             raw = (DATA / name).read_bytes()
             if name.endswith(".gz"):
                 raw = gzip.decompress(raw)

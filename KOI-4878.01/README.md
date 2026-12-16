@@ -4,6 +4,10 @@
 
 Weiter zur [Blindsuche über alle Messdaten](blind/README.md). Sie untersucht, ob ein eigener Suchalgorithmus die drei Termine ohne Katalogvorgabe wiederfindet und welche weiteren Perioden auffallen.
 
+**Selbst nachsehen** · Das [Lichtkurvenprogramm für Windows](lichtkurve/README.md) öffnet alle 15 Quartale und kann die Kamerarohwerte, den kalibrierten Lichtfluss und gleitende Mittelwerte darstellen. Der [Fenstervergleich](lichtkurve/fenster.md) zeigt den Effekt der Glättung an echten Messungen.
+
+**Weitere Spur** · Die [Untersuchung zu 316,855 Tagen](signal316/README.md) umfasst die Kamerapixel und eine bedingte Modellrechnung. Diese Folge hat andere Termine als die hier beschriebenen 449 Tage von KOI-4878.01.
+
 Wird der Stern an den drei erwarteten Terminen tatsächlich dunkler? In allen drei Zeitfenstern liegt die mittlere Helligkeit unter dem lokalen Vergleichswert. **Am 18. August 2010 ist der Abfall am deutlichsten. Am 10. November 2011 hängt die Tiefe stark davon ab, wie man den Helligkeitsverlauf vor und nach dem Ereignis berücksichtigt.** Die gemeinsame Verdunkelung ist interessant. Ob ein Planet vor dem Stern vorbeizog, bleibt offen.
 
 [Messpunkte](ergebnisse/messpunkte.csv) · [Rohzählwerte und Pixelsummen](ergebnisse/pixel_messwerte.csv) · [FITS-Quellen mit Prüfsummen](quellen.csv) · [NASA-Katalog](https://exoplanetarchive.ipac.caltech.edu/overview/KOI-4878)
@@ -91,7 +95,7 @@ Die [15 Langzeit-Lichtkurven](https://archive.stsci.edu/pub/kepler/lightcurves/0
 | [ereignisse.csv](ergebnisse/ereignisse.csv) · [quartale.csv](ergebnisse/quartale.csv) | Tiefen, Stichproben-Standardabweichungen, empirische Quantile und Beobachtungsabdeckung. |
 | [kontrollen.csv](ergebnisse/kontrollen.csv) · [dreiergruppen.csv](ergebnisse/dreiergruppen.csv) | Einzelne und gekoppelte Vergleichsfenster. Positive Tiefen bedeuten weniger Licht. |
 | [varianten.csv](ergebnisse/varianten.csv) · [zeitfenster.csv](ergebnisse/zeitfenster.csv) | Einfluss von Basis, Qualitätsfilter, Mittelpunkt und Dauer. |
-| [quellen.csv](quellen.csv) | Dateiname, MAST-URL, Größe und SHA-256 aller 18 Originaldateien. |
+| [quellen.csv](quellen.csv) | Dateiname, MAST-URL, Größe und SHA-256 aller 30 Originaldateien. Für die ursprüngliche Analyse genügen die 15 Lichtkurven und die Pixeldateien von Q1, Q6 und Q11. |
 
 Alle CSV-Dateien verwenden Komma als Feldtrenner, Punkt als Dezimalzeichen und UTF-8. Die Abbildungen und Tabellen lassen sich direkt öffnen. Zum Neuberechnen mit Python 3.13 in diesem Ordner unter Windows ausführen.
 
@@ -100,7 +104,7 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe archiv.py
 .\.venv\Scripts\python.exe analyse.py
-.\.venv\Scripts\python.exe -m unittest -v
+.\.venv\Scripts\python.exe -m unittest -v test_analyse signal316.test_kamera signal316.test_modell
 ```
 
 `archiv.py` lädt nur fehlende FITS-Dateien in `originale/` und vergleicht die Prüfsummen mit dem gespeicherten Stand. Dieser lokale Ordner ist von Git ausgenommen. `analyse.py` erneuert die Tabellen und Abbildungen in `ergebnisse/` offline. Die Tests verwenden auch einen künstlichen 100-ppm-Einbruch auf einer schrägen Basis. Ohne Originale laufen nur die synthetischen Tests.
