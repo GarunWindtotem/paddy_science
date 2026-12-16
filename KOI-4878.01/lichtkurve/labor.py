@@ -19,17 +19,31 @@ from lichtkurve.suche import Peak, archived, bls_mask, search
 CATALOG = Peak(449.01499, 144.707, 12.58, np.nan, 3, 0)
 ARCHIVE = "Blindsuche · Archiv"
 BLS = "Eigene BLS-Suche"
+BLS_REF = "BLS · Referenzlauf"
+BLS_HASH = "caf000bea14812ff729dd32828ca6d678db7cbb71e80830594a3cc9777af047d"
 INSTRUCTION = "Spitze anklicken · Mausrad zum Zoomen · Doppelklick für alle Treffer"
 MANIFEST_HASH = "7b8671256f97d74340d37759b56c1336b063f15a259a31a1b997da3caa65ab71"
 TABLE_HASH = "2a9b840b5329b84a10acf84d67fa55f450d86872b9c20917157b526f2a066578"
 
 
+def checked(path, expected):
+    content = path.read_bytes().replace(b"\r\n", b"\n")
+    return hashlib.sha256(content).hexdigest() == expected
+
+
+def saved_bls(path):
+    try:
+        if not checked(path, BLS_HASH):
+            return []
+        with path.open(encoding="utf-8-sig", newline="") as file:
+            return [Peak(*(float(x.replace(",", ".")) for x in r[2:6]), int(r[6]), int(r[1]))
+                    for r in list(csv.reader(file, delimiter=";"))[1:]]
+    except (OSError, ValueError):
+        return []
+
+
 def reference(folder, base):
     """Nur bei exakt übereinstimmenden Lichtkurven archivierte Treffer anbieten."""
-    def checked(path, expected):
-        content = path.read_bytes().replace(b"\r\n", b"\n")
-        return hashlib.sha256(content).hexdigest() == expected
-
     manifest = base / "quellen.csv"
     hits = base / "blind" / "ergebnisse" / "treffer.csv"
     try:
@@ -117,9 +131,9 @@ class Rows(QAbstractTableModel):
         return (tag, tdb(item.center).strftime("%d.%m.%y"), value)[col]
 
 
-def table(layout, events=False):
+def table(layout, events=False, model=None):
     view = QTableView()
-    view.rows = Rows(events)
+    view.rows = model if model is not None else Rows(events)
     view.setModel(view.rows)
     view.setAlternatingRowColors(True)
     view.setShowGrid(False)
@@ -188,7 +202,7 @@ def decimal(value):
 
 
 class Labor(QWidget):
-    """Besitzt die beiden Seiten und genau eine aktive Treffer-Auswahl."""
+    """Verwaltet die gemeinsame Auswahl für Suche, Faltung und Signalprüfung."""
     switch = Signal(int)
     jump = Signal(object, float)
     busy = Signal(bool)
@@ -198,7 +212,7 @@ class Labor(QWidget):
         super().__init__(parent)
         self.hide()
         self.data = self.ppm = self.worker = self.peak = self.result = None
-        self.archive, self.bls, self.peaks = [], [], []
+        self.archive, self.bls, self.peaks, self.reference_bls = [], [], [], []
         self.bls_bounds = (.5, 735.)
         self.search_page, self.fold_page = self.make_search(), self.make_fold()
         self.pending = QTimer(self, singleShot=True, interval=80)
@@ -228,7 +242,7 @@ class Labor(QWidget):
         left.addWidget(self.progress)
         self.message = label(left, "", "caption", wrap=True)
         self.method = QComboBox()
-        self.method.addItems([ARCHIVE, BLS])
+        self.method.addItems([ARCHIVE, BLS, BLS_REF])
         self.method.currentIndexChanged.connect(self.change_source)
         left.addWidget(self.method)
         quick = row(left)
@@ -301,6 +315,7 @@ class Labor(QWidget):
         h = row(content)
         self.heading = label(h, "Phasenfaltung", "headline", 1)
         button(h, "←  Periodensuche", lambda: self.switch.emit(1))
+        self.check_button = button(h, "Signal prüfen  →", lambda: self.switch.emit(3))
         self.status = label(content, "", "local", wrap=True)
         self.big = Overlay()
         content.addWidget(self.big, 1)
@@ -319,6 +334,9 @@ class Labor(QWidget):
     def load(self, data, ppm, folder, base):
         self.data, self.ppm = data, ppm
         self.archive = reference(folder, base) if data.kic == 11804437 else []
+        self.results_dir = base / "lichtkurve" / "ergebnisse"
+        self.reference_bls = saved_bls(self.results_dir / "bls.csv") if self.archive else []
+        self.method.model().item(2).setEnabled(bool(self.reference_bls))
         self.ready = data.time[bls_mask(data, ppm)]
         self.bls = []
         self.low.setValue(.5)
@@ -334,11 +352,11 @@ class Labor(QWidget):
 
     def change_source(self):
         original = self.method.currentIndex() == 0
-        self.peaks = self.archive if original else self.bls
-        bounds = (.5, 735.24) if original else self.bls_bounds
+        self.peaks = (self.archive, self.bls, self.reference_bls)[self.method.currentIndex()]
+        bounds = (.5, 735.24) if original else self.search_bounds()
         self.message.setText("Die Grenzen gelten für eine neue BLS-Suche." if original else
                              ("BLS · "+number(bounds[0],3)+" bis "+number(bounds[1],3)+" Tage"
-                              if self.bls else "Für diese Daten ist eine neue Suche nötig."))
+                              if self.peaks else "Für diese Daten ist eine neue Suche nötig."))
         for btn, t in ((self.go316,316.855), (self.go449,449.045)):
             near = min(self.peaks, key=lambda p: abs(p.period-t), default=None)
             btn.setVisible(bool(self.archive))
@@ -361,6 +379,11 @@ class Labor(QWidget):
             self.overview.setText("Phasenfaltung")
             self.preview_note.clear()
             self.updated.emit()
+
+    def search_bounds(self):
+        if self.method.currentIndex() == 2:
+            return .5, min(735., np.ptp(self.ready)/2)
+        return self.bls_bounds
 
     def run_or_cancel(self):
         if self.worker:
@@ -518,8 +541,8 @@ class Labor(QWidget):
             self.event_note.setText("Katalogvergleich · Lokale Referenz 9 bis 36 Stunden vor und nach der Mitte.")
         elif self.shift.value():
             self.event_note.setText("Testperiode · Der Bezugspunkt bleibt fest. Die weiteren Termine verschieben sich.")
-        elif self.method.currentIndex() == 1:
-            self.event_note.setText(f"BLS verwendet {model.events} Termine nach dem Ausschluss von Datenrändern. "
+        elif self.method.currentIndex() != 0:
+            self.event_note.setText(f"BLS findet {model.events} ausreichend belegte Termine nach dem Ausschluss von Datenrändern. "
                                     "Die Faltung prüft alle lokal verwertbaren Messungen.")
         else:
             self.event_note.setText(f"Suche mit {model.events} Terminen. Die Faltung prüft die Abdeckung "

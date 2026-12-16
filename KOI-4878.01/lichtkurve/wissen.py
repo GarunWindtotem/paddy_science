@@ -1,4 +1,4 @@
-"""Bebilderte, offline nutzbare Einführung in die drei Kepler-Ansichten."""
+"""Bebilderte, offline nutzbare Einführung in die Kepler-Ansichten."""
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPolygonF, QRadialGradient
 from PySide6.QtWidgets import (
@@ -120,6 +120,164 @@ KAPITEL = (
         ),
     ),
     (
+        "Signalprüfung", "Wie lange dauert das Tal?",
+        "Stell dir ein Lineal mit einem gelben Sichtfenster vor. Durch das Fenster siehst du "
+        "die Messungen, aus denen wir den Lichtverlust bestimmen. Darunter kannst du drei "
+        "Breiten am Beispiel von KIC 11804437 mit 96,04362 Tagen ausprobieren.",
+        "Die dunklen Punkte zeigen Mittelwerte über je vier Stunden. Der Punkt bei plus sechs "
+        "Stunden reicht von plus vier bis plus acht. Das gelbe Fenster verändert seine Breite. "
+        "Die beiden blauen Vergleichsbereiche bleiben an ihrem Platz.",
+        (
+            ("Warum reicht das Tal über den gelben Rand hinaus?",
+             "Ein <b>4-h-Punkt</b> zeigt den Durchschnitt von vier Stunden. Der markierte Punkt "
+             "bei +6 h enthält Messungen von +4 bis +8 h. Beim <b>12-h-Fenster</b> von −6 bis +6 h "
+             "liegt also nur die erste Hälfte davon im Gelb. Die Linie zwischen zwei Punkten "
+             "ist eine Zeichenhilfe. Probiere in der Phasenfaltung feinere Zeitabschnitte aus. "
+             "Die Tiefe berechnen wir direkt aus den Einzelmessungen."),
+            ("Was verändern Dauer und Mitte?",
+             "Klicke in der Signalprüfung auf <b>96 Tage prüfen</b>. Mit der <b>Dauer</b> "
+             "machst du das Fenster breiter oder schmaler. Stelle <b>Mitte verschieben</b> "
+             "auf +1 h. Jetzt beginnt das Fenster an jedem Termin eine Stunde später. "
+             "Der Versatz je Umlauf in der Phasenfaltung summiert sich dagegen von einem "
+             "Umlauf zum nächsten. Mit <b>Zurücksetzen</b> findest du den Ausgangspunkt wieder."),
+            ("Warum bleiben die blauen Bereiche stehen?",
+             "Dort schätzen wir, wie hell der Stern ohne den Einbruch wäre. Im Beispiel liegen "
+             "diese Vergleichswerte 9 bis 27 Stunden vor und nach der erwarteten Mitte. "
+             "Wenn sie mitwandern, kann sich die gemessene Tiefe allein durch eine andere "
+             "Vergleichslinie ändern. Das gelbe Fenster hält mindestens 15 Minuten Abstand "
+             "zu den blauen Bereichen. Bei 12 h kannst du die Mitte hier um bis zu 2,75 h verschieben."),
+            ("Haben wir jetzt die Transitdauer gemessen?",
+             "Bei rund 96 Tagen hat die BLS-Suche 4, 6, 8 und 12 h ausprobiert. Die größte "
+             "getestete Breite gewann. Auch beim Nachmessen mit 14 h bleibt das Tal fast "
+             "so tief. <b>12 h ist ein Vorschlag.</b> Für Anfang und Ende eines möglichen "
+             "Transits bräuchten wir ein genaueres Modell und besser erkennbare Ränder."),
+        ),
+    ),
+    (
+        "Einzeltermine", "Hängt alles an einem einzigen Tag?",
+        "Alle 96,04362 Tage setzen wir eine Markierung in den Kalender. Von 15 erwarteten "
+        "Terminen liefern 10 genügend Messungen. Bei 8 davon ist der Stern im gelben "
+        "12-Stunden-Fenster dunkler, bei 2 etwas heller.",
+        "Die zehn messbaren Termine ergeben im Mittel 39,3 ppm Lichtverlust. Q13 zeigt "
+        "mit 92,3 ppm den tiefsten Einbruch. In Q6 und Q9 ist der Stern etwas heller.",
+        (
+            ("Warum zählt die Suche nur fünf?",
+             "Die BLS-Suche hält Abstand zu großen Lücken und Quartalsgrenzen. Dabei erfüllen "
+             "fünf Termine die Anforderungen an die Abdeckung. Einzelne Messungen aus vier "
+             "weiteren Terminen tragen ebenfalls zum Suchwert bei. Vor Ort prüfen wir erneut alle "
+             "unmarkierten PDCSAP-Messungen. Zehn Termine sind so auswertbar. Die übrigen "
+             "fünf bleiben offen. Eine Lücke als null einzutragen würde das Mittel verfälschen."),
+            ("So liest du die Tiefe",
+             "In der Lichtkurve zeigt ein Tal nach unten. Hier messen wir, <b>wie viel Licht fehlt</b>. "
+             "Darum bekommt Q13 eine positive Tiefe von 92,3 ppm. Jeder auswertbare Termin zählt "
+             "gleich viel. Zusammen fehlen im Mittel 39,3 Millionstel des Lichts, knapp 0,004 %."),
+            ("Die Weglassprobe",
+             "Decke den höchsten Balken mit dem Finger ab. Die Spalte <b>Ohne</b> zeigt, "
+             "was übrig bleibt. Ohne Q13 sind es im Mittel "
+             "<b>33,4 ppm</b>. Nimm Q13 wieder dazu und lass dafür Q6 weg. Jetzt sind es "
+             "<b>44,3 ppm</b>. Wiederholen wir das für jeden Termin, liegen alle Ergebnisse "
+             "zwischen diesen Grenzen. Das Tal bleibt auch ohne seinen stärksten Beitrag."),
+            ("Was bleibt offen?",
+             "Die neun übrigen Termine sind von Versuch zu Versuch fast dieselben. Die "
+             "Spanne beschreibt den Einfluss einzelner Termine. Für die Frage, wie oft "
+             "solche Täler zufällig entstehen, brauchen wir eigene Vergleichsversuche."),
+        ),
+    ),
+    (
+        "Lokaler Test", "Wie groß ist das Rauschen?",
+        "Stell dir für jedes Quartal einen Beutel mit Ersatztagen vor. "
+        "Wir ziehen für jeden Termin einen Zettel aus dem passenden Beutel und messen dort "
+        "die Tiefe. Dann bilden wir den Mittelwert dieser zufälligen Zusammenstellung.",
+        "Skizze eines Zufallsversuchs mit drei Terminen. In jeder Zeile steht Gold für den "
+        "ursprünglichen Termin. Aus den blauen Ersatzfenstern wählen wir jeweils eines aus. "
+        "Die ausgewählten Tiefen ergeben zusammen einen Mittelwert.",
+        (
+            ("Welche Zettel kommen in den Beutel?",
+             "Wir verschieben das Fenster an andere Stellen im selben Quartal. Auch dort "
+             "brauchen wir genügend Messungen im Fenster und auf beiden Seiten. So bleiben "
+             "echte Schwankungen der Kamera und des Sterns in den Vergleichswerten erhalten. "
+             "Jeder Zettel kommt erst am Ende der Runde zurück in seinen Beutel."),
+            ("Was bedeutet Monte Carlo?",
+             "Wir wiederholen die Ziehung sehr oft. Das nennt man einen Monte-Carlo-Test. "
+             "Für das 96-Tage-Beispiel ziehen wir pro Runde zehn Ersatztermine. Wie weit "
+             "die vielen Mittelwerte typischerweise auseinanderliegen, beschreibt ihre "
+             "Streuung. Sie ist hier unser Maß für das Rauschen."),
+            ("Wie weit ragt das Signal heraus?",
+             "Das <b>Signal-Rausch-Verhältnis</b> (S/R) zählt, wie viele Streuungen der "
+             "Einbruch vom Vergleichsmittel entfernt liegt. Bei 12 h ergeben "
+             "(39,30 − 2,39) ppm geteilt durch 9,53 ppm rund <b>3,87</b>. "
+             "Der BLS-Suchwert von 7,46 verwendet den rechnerischen Fehler eines "
+             "Rechteckmodells. Benachbarte Messwerte können gemeinsam schwanken. Beide "
+             "Zahlen beantworten unterschiedliche Fragen."),
+            ("Warum sechs Fenster pro Runde?",
+             "Beim 96-Tage-Treffer vergleichen wir bei gleicher Mitte 6, 8, 10, 12, 14 und 16 h. Wer den "
+             "tiefsten Wert auswählen darf, gibt auch dem Zufall sechs Chancen. Deshalb "
+             "probieren wir bei jeder Ziehung dieselben Breiten an denselben Ersatztagen. "
+             "Die Fenster teilen sich Messwerte. Sechs ähnliche Ergebnisse liefern "
+             "deshalb weniger Information als sechs unabhängige Beobachtungen. Für einen "
+             "fairen Vergleich zählen nur Termine mit genügend Messungen bei allen Breiten."),
+            ("Wie oft waren die Ersatztermine so dunkel?",
+             "Klicke auf <b>100 000 Ziehungen starten</b>. Die Balken zeigen, wie häufig "
+             "bestimmte Tiefen vorkamen. Bei 12 h und unveränderter Mitte erreichten mit "
+             "224 Ersatzfenstern nur <b>2 von 100.000</b> Ziehungen die gemessene Tiefe oder mehr. "
+             "Bei <b>Beste aus mehreren Dauern</b> waren es <b>73 von 100.000</b>. Gerade "
+             "bei wenigen Treffern können diese Zahlen von Serie zu Serie stark schwanken."),
+            ("Was bedeutet hier lokal?",
+             "Wir kennen die interessanten Termine bereits. Die ursprüngliche Suche konnte "
+             "unter vielen Perioden und Startzeiten wählen. Wie oft dabei irgendwo ein so "
+             "starker Treffer entsteht, prüft das nächste Kapitel."),
+        ),
+    ),
+    (
+        "Ganze Suche", "Wie oft gewinnt der Zufall?",
+        "Bei einer Tombola gewinnt ein einzelnes Los selten. Mit vielen Losen steigt die Chance "
+        "auf einen Treffer. Auch eine Suche über viele Perioden hat viele Chancen. Darum "
+        "vergleichen wir den Fund mit der jeweils höchsten Spitze ganzer Kontrollsuchen.",
+        "Beispiel mit drei erfundenen Periodendiagrammen. Die goldene Linie markiert die "
+        "Höhe des Funds. Auch ein Kontrolltreffer bei einer ganz anderen Periode zählt, "
+        "wenn seine Spitze mindestens so hoch ist.",
+        (
+            ("Wie erzeugen wir eine Kontrollreihe?",
+             "Wähle <b>Abschnitte verschieben</b>. Stell dir die Helligkeitswerte eines "
+             "zusammenhängenden Abschnitts als Kartenreihe "
+             "vor. Wir schieben eine zufällige Zahl von Karten vom Ende an den Anfang. "
+             "Jeder Abschnitt bekommt seine eigene Verschiebung. Messzeiten und Lücken bleiben "
+             "stehen. So bleiben benachbarte Werte meist zusammen, während sich das regelmäßige "
+             "Zusammenspiel über viele Abschnitte verändern kann."),
+            ("Was zählt als Treffer?",
+             "In jeder Kontrollreihe läuft dieselbe BLS-Suche mit denselben Regeln für "
+             "Perioden, Startzeiten, Dauern und Datenlücken. Erreicht die höchste zulässige "
+             "Spitze den ursprünglichen Suchwert oder mehr, zählen wir die Runde einmal. "
+             "Beim 96-Tage-Beispiel würde auch ein gleich hoher Treffer bei 300 Tagen zählen."),
+            ("Was bedeutet FAP?",
+             "Die <b>globale Fehlalarmhäufigkeit</b> (FAP) schätzen wir aus k Treffern "
+             "in N Kontrollsuchen mit <b>(k + 1) / (N + 1)</b>. Beim 96-Tage-Treffer waren "
+             "62 der ersten 99 Suchen mit verschobenen Abschnitten mindestens so stark. "
+             "Das ergibt 63 / 100, also <b>63 %</b>. Die zusätzliche Eins "
+             "verhindert, dass wir nach wenigen Versuchen ohne Treffer schon 0 % melden."),
+            ("Warum ist das Ergebnis so anders als beim lokalen Test?",
+             "Gezielt an den ausgewählten Terminen sind 39,3 ppm auffällig. Irgendwo im "
+             "gesamten Suchbereich findet sich aber oft ein ähnlich hoher BLS-Wert. "
+             "Probiere auch <b>Vorzeichen je Quartal</b>. Dabei entscheidet der Zufall "
+             "für jedes Quartal, ob alle Täler zu Hügeln und alle Hügel zu Tälern werden. "
+             "Hier waren <b>85 von 99</b> Maxima mindestens so hoch. Das Verfahren setzt "
+             "annähernd symmetrische Schwankungen voraus. Wir werten beide Tests getrennt aus."),
+            ("Wie genau ist diese Zahl?",
+             "Mit anderem Startwert könnte die Zahl anders ausfallen. Das Tool verwendet "
+             "immer denselben Startwert, damit du das Ergebnis wiederholen kannst. Das "
+             "95-%-Intervall beschreibt die Unsicherheit durch die begrenzte Zahl der "
+             "Kontrollsuchen. Kamerafehler, kleine Zeitlücken und sogar echte Einbrüche "
+             "können in den verschobenen Daten stecken. Das Intervall erfasst solche "
+             "Grenzen des Modells nicht."),
+            ("Was bedeutet das für einen möglichen Planeten?",
+             "Die Häufigkeit gilt für die getestete Suchregel im gewählten Zufallsmodell. "
+             "Nachträgliches Ausprobieren weiterer Reglerstellungen kann zusätzliche Treffer "
+             "erzeugen. Diese Auswahl ist darin nicht enthalten. <b>Wie wahrscheinlich ein "
+             "Planet ist, bleibt offen.</b> Besonders aufschlussreich wäre eine neue Messung "
+             "zu einem vorher festgelegten Termin."),
+        ),
+    ),
+    (
         "Glättung", "Wie breit sollte das Fenster sein?",
         "Einzelne Messpunkte streuen. Der gleitende Mittelwert fasst benachbarte Punkte "
         "zusammen. Ein 8-Stunden-Fenster erfasst die vier Stunden vor und die vier Stunden "
@@ -207,6 +365,14 @@ QUIET = "#476683"
 GOLD = "#975100"
 GRID = "#c8d9ea"
 SAND = "#ffebc9"
+TEAL = "#126e69"
+
+# KIC 11804437, Rang 1 aus ergebnisse/bls.csv. Gerundete Werte für die
+# Offline-Bilder. test_wissen vergleicht sie mit den ursprünglichen Messungen.
+POINTS96 = (23.7, 14.5, -9.4, -9.6, -41.7, -32.1, -24.6, -34.2, -.2, -14.8, 3., 10.2)
+DEPTHS96 = ((4, 75.1), (5, 25.5), (6, -5.7), (7, 29.5), (9, -3.6),
+            (10, 55.1), (11, 52.6), (13, 92.3), (14, 30.2), (15, 42.0))
+WINDOWS96 = ((8, 27.7), (12, 39.3), (16, 33.6))
 
 # Aus blind/ergebnisse/treffer.csv, auf drei Nachkommastellen gerundet.
 PEAKS = ((2, 133.405, 6.717), (17, 196.899, 5.941), (14, 316.855, 6.040),
@@ -307,6 +473,80 @@ def _fold(p, w, shift):
         _line(p, points, color, 2 if i < 3 else 3.2)
 
 
+def _window(p, w, duration):
+    """Gleiche Daten und Bezugslinie beim Verändern der Fensterbreite."""
+    def x(h):
+        return w/2 + h * (w-34) / 54
+
+    p.fillRect(QRectF(x(-27), 10, x(27)-x(-27), 125), QColor("#ffffff"))
+    for midpoint in (-18, 18):
+        p.fillRect(QRectF(x(midpoint-9), 10, x(9)-x(-9), 125), QColor("#d7e9fc"))
+        _text(p, x(midpoint), 24, "Vergleich", BLUE, True)
+    half = duration/2
+    p.fillRect(QRectF(x(-half), 10, x(half)-x(-half), 125), QColor(SAND))
+    _text(p, x(0), 24, f"{duration} h", GOLD, True)
+    _line(p, [(x(-27), 74), (x(27), 74)], QUIET, 1)
+    points = [(x(-22 + 4*i), 74 - ppm) for i, ppm in enumerate(POINTS96)]
+    _line(p, points, INK, 2)
+    for i, (cx, cy) in enumerate(points):
+        selected = i == 7  # +6 h
+        _disk(p, cx, cy, 5 if selected else 3.5, QColor(TEAL if selected else INK))
+    _line(p, [(x(4), 118), (x(4), 124), (x(8), 124), (x(8), 118)], TEAL, 2.5)
+    for h in (-18, -6, 0, 6, 18):
+        _text(p, x(h), 147, f"{h:+} h" if h else "0 h", QUIET, size=12)
+    _text(p, w/2, 172, "Grüne Klammer  ·  Der Punkt bei +6 h umfasst +4 bis +8 h", TEAL, True)
+
+
+def _events(p, w):
+    _text(p, w/2, 17, "Lichtverlust in ppm  ·  12 Stunden je Termin", INK, True)
+    _line(p, [(10, 131), (w-10, 131)], QUIET, 1)
+    for i, (q, depth) in enumerate(DEPTHS96):
+        x = 8 + (i + .5) * (w-16) / len(DEPTHS96)
+        color = BLUE if depth > 0 else GOLD
+        p.fillRect(QRectF(x-10, 131-max(0, depth), 20, abs(depth)), QColor(color))
+        y = 131 - depth - 11 if depth > 0 else 149
+        _text(p, x, y, f"{depth:.1f}".replace(".", ",").replace("-", "−"), color, True, 12)
+        _text(p, x, 172, f"Q{q}", QUIET, True)
+
+
+def _draws(p, w):
+    _text(p, .32*w, 20, "Ersatzfenster im Quartal", BLUE, True)
+    _text(p, .82*w, 20, "Eine Ziehung", INK, True)
+    for i, (q, pick, depth) in enumerate(((4, 1, 21), (5, 5, -9), (6, 2, 6))):
+        y = 52 + 39*i
+        _text(p, 26, y, f"Q{q}", INK, True)
+        for j in range(7):
+            x = 52 + j * (.58*w-52) / 6
+            color = TEAL if j == pick else "#dfa04f" if j == 3 else "#acceed"
+            p.fillRect(QRectF(x-10, y-11, 20, 22), QColor(color))
+            if j == pick:
+                _disk(p, x, y, 3.5, QColor("#ffffff"))
+        _text(p, .70*w, y, f"{depth} ppm".replace("-", "−"), TEAL, True)
+        _line(p, [(.78*w, y), (.82*w, 91)], QUIET, 1.5)
+    _text(p, .90*w, 79, "Mittel", QUIET)
+    _text(p, .90*w, 101, "6 ppm", INK, True, 15)
+    _text(p, w/2, 170, "Rechenbeispiel  ·  Gold = Original   ·   Grün = gezogen", QUIET, size=12)
+
+
+def _maxima(p, w):
+    _text(p, w/2, 17, "Skizze  ·  Die goldene Linie zeigt die Höhe des Funds", GOLD, True)
+    for i, (title, scores, outcome) in enumerate((
+            ("Original", (22, 38, 72, 26, 43, 36, 11), "Fund"),
+            ("Kontrolle 1", (34, 20, 13, 36, 57, 14, 26), "Darunter"),
+            ("Kontrolle 2", (25, 30, 43, 12, 21, 86, 34), "Treffer"))):
+        x, step = (i + .5)*w/3, (w/3 - 25)/7
+        _text(p, x, 41, title, INK, True)
+        _line(p, [(x-3.5*step, 145), (x+3.5*step, 145)], GRID, 1)
+        for j, score in enumerate(scores):
+            cx = x + (j-3)*step
+            color = BLUE if score == max(scores) else "#8bb4de"
+            _line(p, [(cx, 145), (cx, 145-score)], color, 3)
+            if score == max(scores):
+                _disk(p, cx, 145-score, 4, QColor(BLUE))
+        _text(p, x, 168, outcome, BLUE if i == 2 else QUIET, True)
+    _line(p, [(8, 73), (w-8, 73)], "#bf7310", 1.5)
+
+
 def _average(p, w):
     for i, hours in enumerate((8, 24)):
         center = w * (1 + 2*i) / 4
@@ -360,6 +600,7 @@ class Grafik(QWidget):
         self.setFixedHeight(190)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.kapitel = self.shift = 0
+        self.duration = 12
 
     def paintEvent(self, event):
         with QPainter(self) as p:
@@ -369,8 +610,11 @@ class Grafik(QWidget):
             p.drawRoundedRect(self.rect(), 10, 10)
             if self.kapitel == 2:
                 _fold(p, self.width(), self.shift)
+            elif self.kapitel == 3:
+                _window(p, self.width(), self.duration)
             else:
-                (_transit, _periods, None, _average, _pixels, _gaps)[self.kapitel](p, self.width())
+                (_transit, _periods, None, None, _events, _draws, _maxima,
+                 _average, _pixels, _gaps)[self.kapitel](p, self.width())
 
 
 def _label(layout, text="", role=""):
@@ -403,7 +647,7 @@ class Wissen(QDialog):
         self.setMinimumSize(780, 470)
         self.resize(962, min(750, max(470, self.screen().availableGeometry().height() - 88)))
         self.setStyleSheet("""
-            QPushButton#topic { text-align:left; padding: 9px 10px; }
+            QPushButton#topic { text-align:left; padding: 2px 10px; }
             QPushButton#topic:checked { font-weight: 600; }
             QLabel#question { font-size: 21px; font-weight: 600; color: #0e3459; }
             QLabel#key { font-size: 15px; font-weight: 600; color: #184775; }
@@ -417,19 +661,21 @@ class Wissen(QDialog):
         nav.setFixedWidth(202)
         layout.addWidget(nav)
         side = QVBoxLayout(nav)
-        side.setContentsMargins(13, 18, 13, 15)
-        side.setSpacing(7)
+        side.setContentsMargins(13, 10, 13, 10)
+        side.setSpacing(3)
         _label(side, "Kepler  ·  Wissen", "headline")
         self.topics = QButtonGroup(self)
         for i, topic in enumerate(KAPITEL):
-            if i in (0, 3):
-                side.addSpacing(8)
-                _label(side, "DIE ANSICHTEN" if i == 0 else "VERTIEFEN", "section")
+            if i in (0, 4, 7):
+                side.addSpacing(3)
+                _label(side, {0: "DIE ANSICHTEN", 4: "SIGNAL VERSTEHEN", 7: "VERTIEFEN"}[i], "section")
             btn = _button(side, f"{i+1}    {topic[0]}", lambda _, k=i: self.show_topic(k))
             btn.setObjectName("topic")
             btn.setCheckable(True)
+            btn.setMaximumHeight(40)
+            btn.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Expanding)
             self.topics.addButton(btn, i)
-        side.addStretch()
+        side.addSpacing(5)
         _button(side, "Schließen", self.accept)
 
         card = QFrame(objectName="card")
@@ -457,8 +703,8 @@ class Wissen(QDialog):
         demo_row = QHBoxLayout()
         demo_layout.addLayout(demo_row)
         self.offsets = QButtonGroup(self)
-        for i, text in enumerate(("6 h kürzer", "Passende Periode", "6 h länger")):
-            button = _button(demo_row, text, lambda _, k=i: self.shift_demo(k))
+        for i in range(3):
+            button = _button(demo_row, "", lambda _, k=i: self.shift_demo(k))
             button.setCheckable(True)
             self.offsets.addButton(button, i)
         self.effect = _label(demo_layout, role="local")
@@ -489,8 +735,15 @@ class Wissen(QDialog):
         self.intro.setText(intro)
         self.image.setAccessibleName(question)
         self.image.setAccessibleDescription(description)
-        self.demo.setVisible(index == 2)
-        self.shift_demo(1)
+        self.demo.setVisible(index in (2, 3))
+        if index in (2, 3):
+            titles = (("6 h kürzer", "Passende Periode", "6 h länger") if index == 2 else
+                      tuple(f"{hours} h" for hours, _ in WINDOWS96))
+            for i, title in enumerate(titles):
+                self.offsets.button(i).setText(title)
+            self.shift_demo(1)
+        else:
+            self.image.update()
         for j, (section, heading, body) in enumerate(self.blocks):
             section.setVisible(j < len(blocks))
             if j < len(blocks):
@@ -503,6 +756,14 @@ class Wissen(QDialog):
 
     def shift_demo(self, choice):
         self.offsets.button(choice).setChecked(True)
+        if self.kapitel == 3:
+            self.image.duration, depth = WINDOWS96[choice]
+            fraction = ("außerhalb", "zur Hälfte innerhalb", "ganz innerhalb")[choice]
+            value = f"{depth:.1f}".replace(".", ",")
+            self.effect.setText(f"{self.image.duration} h  ·  {value} ppm Lichtverlust. "
+                                f"Der Abschnitt von +4 bis +8 h liegt {fraction} des gelben Fensters.")
+            self.image.update()
+            return
         self.image.shift = (choice-1) * 6
         text = ("Modell mit 6 Stunden zu kurzer Periode. Du erwartest die Einbrüche zu früh. "
                 "Q6 liegt 6 Stunden rechts der Mitte, Q11 bereits 12 Stunden.",

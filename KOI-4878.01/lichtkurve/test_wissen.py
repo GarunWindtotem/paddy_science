@@ -6,13 +6,49 @@ import unittest
 
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 from lichtkurve.app import create_app
-from lichtkurve.wissen import APERTURE, KAPITEL, PEAKS, PIXELS, Wissen
+from lichtkurve.daten import load_folder
+from lichtkurve.globaltest import load_csv
+from lichtkurve.lokal import evaluate, leave_one_out, local_test
+from lichtkurve.wissen import (
+    APERTURE, DEPTHS96, KAPITEL, PEAKS, PIXELS, POINTS96, WINDOWS96, Wissen,
+)
 
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class Beispiele(unittest.TestCase):
+    @unittest.skipUnless(len(list((ROOT / "originale").glob("*_llc.fits"))) == 15, "Archiv fehlt")
+    def test_signal_example_from_kepler(self):
+        with (ROOT / "lichtkurve/ergebnisse/bls.csv").open(encoding="utf-8-sig") as file:
+            row = next(csv.DictReader(file, delimiter=";"))
+        period, epoch, hours = (float(row[k].replace(",", "."))
+                                for k in ("Periode_d", "Epoche_BKJD", "Dauer_h"))
+        self.assertEqual((round(period, 5), hours, row["Termine"]), (96.04362, 12, "5"))
+        data = load_folder(ROOT / "originale")
+        for duration, depth in WINDOWS96:
+            result = evaluate(data, period, epoch, hours, duration, 0, bin_hours=4)
+            self.assertEqual((len(result.events), result.n), (15, 10))
+            self.assertAlmostEqual(result.depth, depth, places=1)
+            self.assertEqual(tuple(result.x), tuple(range(-22, 23, 4)))
+            self.assertEqual(tuple(result.average.round(1)), POINTS96)
+            if duration == 12:
+                self.assertEqual(tuple((e.q, round(e.depth, 1)) for e in result.events if e.good), DEPTHS96)
+                depths = [d for d, e in zip(leave_one_out(result), result.events) if e.good]
+                self.assertEqual((round(min(depths), 1), round(max(depths), 1)), (33.4, 44.3))
+        control = local_test(data, period, epoch, hours, 12, 0)
+        self.assertEqual((control.controls, control.runs, control.hits, control.best_hits),
+                         (224, 100000, 2, 73))
+        self.assertEqual(tuple(control.widths), (6, 8, 10, 12, 14, 16))
+        self.assertEqual((round(control.fixed.mean(), 2), round(control.noise, 2),
+                          round(control.snr, 2)), (2.39, 9.53, 3.87))
+
+    def test_global_example_from_searches(self):
+        controls = load_csv(ROOT / "lichtkurve/ergebnisse/global96.csv")
+        self.assertEqual((controls.method, round(controls.original.period, 5)), ("rotate", 96.04362))
+        rate = controls.stats()
+        self.assertEqual((rate.hits, rate.n, rate.fap), (62, 99, .63))
+
     def test_blind_peaks(self):
         with (ROOT / "blind/ergebnisse/treffer.csv").open(encoding="utf-8-sig") as file:
             data = list(csv.DictReader(file))
@@ -68,7 +104,9 @@ class Kapitel(unittest.TestCase):
         w.topics.button(0).click()
         self.assertFalse(w.back.isEnabled())
         for index, (_, question, _, alternative, blocks) in enumerate(KAPITEL):
-            self.app.processEvents()
+            # Scrollfläche und umbrechende Texte passen sich nacheinander an.
+            for _ in range(5):
+                self.app.processEvents()
             self.assertEqual(w.topics.checkedId(), index)
             self.assertEqual(w.question.text(), question)
             self.assertEqual(w.image.accessibleDescription(), alternative)
@@ -76,9 +114,41 @@ class Kapitel(unittest.TestCase):
             self.assertEqual(w.scroll.horizontalScrollBar().maximum(), 0)
             self.assertEqual(w.scroll.verticalScrollBar().value(), 0)
             self.assertEqual(sum(block.isVisible() for block, _, _ in w.blocks), len(blocks))
+            self.assertGreater(w.blocks[0][0].y(), w.image.geometry().bottom())
+            for block, heading, body in w.blocks:
+                if block.isVisible():
+                    self.assertGreaterEqual(body.height(), body.heightForWidth(body.width()), heading.text())
             w.scroll.verticalScrollBar().setValue(w.scroll.verticalScrollBar().maximum())
             w.next.click()
         self.assertFalse(w.isVisible())
+
+    def test_signal_demo_and_navigation(self):
+        w = Wissen(kapitel=3)
+        self.addCleanup(w.close)
+        w.resize(780, 600)
+        w.show()
+        self.app.processEvents()
+        self.assertEqual(w.kapitel, 3)
+        self.assertEqual(w.image.duration, 12)
+        self.assertTrue(w.demo.isVisible())
+        self.assertIn("39,3 ppm", w.effect.text())
+        normal = w.image.grab().toImage()
+        for choice, fragment in ((0, "außerhalb"), (2, "ganz innerhalb")):
+            w.offsets.button(choice).click()
+            self.assertEqual(w.image.duration, WINDOWS96[choice][0])
+            self.assertIn(fragment, w.effect.text())
+            self.assertNotEqual(w.image.grab().toImage(), normal)
+        w.back.click()
+        self.assertEqual(w.offsets.button(1).text(), "Passende Periode")
+        self.assertEqual(w.image.shift, 0)
+        w.next.click()
+        self.assertEqual(w.offsets.button(1).text(), "12 h")
+        self.assertEqual(w.image.grab().toImage(), normal)
+        for index in (4, 5, 6):
+            w.next.click()
+            self.assertFalse(w.demo.isVisible())
+            self.assertEqual(w.kapitel, index)
+            self.assertTrue(w.image.accessibleDescription())
 
 
 if __name__ == "__main__":

@@ -17,6 +17,7 @@ from lichtkurve.ansicht import EVENTS, SOURCES, export, local_ppm, number, serie
 from lichtkurve.daten import load_folder, moving_average
 from lichtkurve.diagramm import Chart
 from lichtkurve.labor import Labor
+from lichtkurve.pruefung import SignalPage
 from lichtkurve.suche import detrend
 from lichtkurve.wissen import Wissen
 
@@ -33,7 +34,7 @@ QMainWindow, QDialog, QScrollArea { background: #edf3fa; }
 #caption { color: #526e89; font-size: 13px; }
 #section { color: #3e617f; font-size: 12px; font-weight: 700; letter-spacing: 1px; }
 #notice { color: #874818; background: #fff3e1; border-radius: 6px; padding: 7px; font-size: 13px; }
-QPushButton, QDoubleSpinBox, QComboBox { border: 1px solid #c9d8e8; border-radius: 6px;
+QPushButton, QDoubleSpinBox, QSpinBox, QComboBox { border: 1px solid #c9d8e8; border-radius: 6px;
     background: white; padding: 5px 9px; min-height: 20px; }
 QPushButton:hover, QComboBox:hover { background: #f0f7ff; border-color: #7aa4d6; }
 QPushButton:pressed { background: #dcecff; }
@@ -148,7 +149,7 @@ class Window(QMainWindow):
         nav = row(layout)
         nav.setContentsMargins(16, 10, 16, 0)
         self.navigation = []
-        for i, name in enumerate(("Lichtkurve", "Periodensuche", "Phasenfaltung")):
+        for i, name in enumerate(("Lichtkurve", "Periodensuche", "Phasenfaltung", "Signalprüfung")):
             b = button(nav, f"{i+1}    {name}", lambda _, i=i: self.show_page(i))
             b.setObjectName("navButton")
             b.setCheckable(True)
@@ -244,10 +245,13 @@ class Window(QMainWindow):
         self.lab = Labor(self)
         self.pages.addWidget(self.lab.search_page)
         self.pages.addWidget(self.lab.fold_page)
+        self.check = SignalPage(self.lab)
+        self.pages.addWidget(self.check)
+        self.check.busy.connect(self.search_busy)
         self.lab.switch.connect(self.show_page)
         self.lab.jump.connect(self.from_fold)
         self.lab.updated.connect(self.refresh_nav)
-        self.lab.busy.connect(self.open_folder.setDisabled)
+        self.lab.busy.connect(self.search_busy)
         self.navigation[0].setChecked(True)
         self.enable(False)
 
@@ -255,11 +259,22 @@ class Window(QMainWindow):
         for widget in (self.card, self.panel, self.csv, self.png, *self.navigation):
             widget.setEnabled(flag)
 
+    def search_busy(self, busy):
+        self.open_folder.setDisabled(busy)
+        for button_ in self.navigation:
+            button_.setDisabled(busy)
+        if not busy:
+            self.refresh_nav()
+
     def show_page(self, index):
+        if self.check.worker or self.lab.worker:
+            return
         if self.lab.pending.isActive():
             self.lab.recompute()
-        if index == 2 and self.lab.result is None:
+        if index >= 2 and self.lab.result is None:
             index = 1
+        if index == 3:
+            self.check.activate()
         self.pages.setCurrentIndex(index)
         self.refresh_nav()
 
@@ -267,13 +282,15 @@ class Window(QMainWindow):
         active = self.pages.currentIndex()
         for i, b in enumerate(self.navigation):
             b.setChecked(i == active)
-        self.navigation[2].setEnabled(self.lab.result is not None)
+        for b in self.navigation[2:]:
+            b.setEnabled(self.lab.result is not None and not (self.lab.worker or self.check.worker))
         self.context.setText("PDCSAP   ·   Qualitätsflag 0" if active else "")
         enabled = self.data is not None and (not active or self.lab.result is not None)
         self.csv.setEnabled(enabled)
         self.png.setEnabled(enabled)
         self.csv.setToolTip(("Messreihen im sichtbaren Zeitbereich", "Alle Treffer der gewählten Suche",
-                             "Termine und gefaltete Messwerte")[active] + " speichern")
+                             "Termine und gefaltete Messwerte", "Termine und verfügbare Testergebnisse")[active]
+                            + " speichern")
 
     def from_fold(self, event, duration):
         self.group.setCurrentIndex(len(EVENTS))
@@ -307,7 +324,7 @@ class Window(QMainWindow):
         self.show_page(2)
 
     def load(self, folder):
-        if self.lab.worker is not None:
+        if self.lab.worker is not None or self.check.worker is not None:
             raise RuntimeError("Bitte zuerst die laufende Suche beenden.")
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
@@ -455,7 +472,9 @@ class Window(QMainWindow):
 
     def save(self, suffix):
         index = self.pages.currentIndex()
-        part = (self.key, "Perioden", "Phasenfaltung")[index]
+        part = (self.key, "Perioden", "Phasenfaltung", "Signalpruefung")[index]
+        if index == 3:
+            self.check.flush()
         path, _ = QFileDialog.getSaveFileName(self, "Ausschnitt speichern",
                                               f"KIC{self.data.kic}_{part}.{suffix}",
                                               f"{suffix.upper()} (*.{suffix})")
@@ -472,6 +491,8 @@ class Window(QMainWindow):
             QMessageBox.warning(self, "Speichern fehlgeschlagen", str(exc))
 
     def write_csv(self, path):
+        if self.pages.currentIndex() == 3:
+            return self.check.write_csv(path)
         if self.pages.currentIndex():
             return self.lab.write_csv(path, self.pages.currentIndex())
         c = self.chart
@@ -484,7 +505,7 @@ class Window(QMainWindow):
         dialog.deleteLater()
 
     def closeEvent(self, event):
-        worker = self.lab.worker
+        worker = self.lab.worker or self.check.worker
         if worker and worker.isRunning():
             worker.requestInterruption()
             worker.wait()
@@ -559,6 +580,38 @@ def smoke(app, w, folder, output=None):
         raise ValueError("Wissensbereich konnte nicht angezeigt werden")
     if output:
         learn.grab().save(str(output / "wissen.png"))
+    learn.close()
+    w.navigation[3].click()
+    check = w.check
+    check.quick.click()
+    app.processEvents()
+    if not check.is_bls or check.result.n != 10 or abs(check.result.depth-39.301) > .001:
+        raise ValueError("Der 96-Tage-Treffer fehlt.")
+    if output:
+        w.grab().save(str(output / "signal.png"))
+    check.tabs[1].click()
+    check.run_local.click()
+    if not check.worker or not check.worker.wait(60_000):
+        raise ValueError("Lokaler Vergleich dauert zu lange.")
+    app.processEvents()
+    if not check.local or (check.local.hits, check.local.best_hits) != (2, 73):
+        raise ValueError("Lokale Kontrolle fehlgeschlagen.")
+    if output:
+        w.grab().save(str(output / "lokal.png"))
+    check.tabs[2].click()
+    for i in (1, 0):
+        check.method.setCurrentIndex(i)
+        if not check.calibration() or len(check.calibration().controls) != 99:
+            raise ValueError("Die vollständige Kontrollrechnung fehlt.")
+    app.processEvents()
+    if output:
+        w.grab().save(str(output / "global.png"))
+        w.write_csv(output / "signal96.csv")
+    learn = Wissen(w, kapitel=3)
+    learn.show()
+    app.processEvents()
+    if output:
+        learn.grab().save(str(output / "wissen96.png"))
     learn.close()
     w.navigation[1].click()
     lab.low.setValue(448)

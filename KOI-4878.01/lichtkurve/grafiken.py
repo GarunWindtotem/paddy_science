@@ -190,7 +190,8 @@ class Overlay(QWidget):
         self.show_events = True
         self.focus = self.hover = -1
 
-    def assign(self, result, hours, focus=-1, show=True):
+    def assign(self, result, hours, focus=-1, show=True, offset=0.):
+        self.offset = offset
         self.result, self.hours = result, hours
         self.focus, self.show_events, self.hover = focus, show, -1
         self.update()
@@ -218,10 +219,14 @@ class Overlay(QWidget):
         mn, mx = min(0., np.nanmin(values)), max(0., np.nanmax(values))
         pad = max(5., (mx-mn)*.1)
         half = r.width()*self.hours/(4*f.span)
-        p.fillRect(QRectF(r.center().x()-half, r.top(), half*2, r.height()), QColor("#fff0d6"))
+        center = r.center().x() + self.offset * r.width() / (2*f.span)
+        p.fillRect(QRectF(center-half, r.top(), half*2, r.height()), QColor("#fff0d6"))
         xp, yp = labels(p, r, -f.span, f.span, mn-pad, mx+pad,
                         "Stunden zur erwarteten Mitte", "Helligkeit in ppm")
-        line(p, r.center().x(), r.top(), r.center().x(), r.bottom(), "#e4ae59",
+        if self.offset:
+            line(p, r.center().x(), r.top(), r.center().x(), r.bottom(), MUTED,
+                 style=Qt.PenStyle.DotLine)
+        line(p, center, r.top(), center, r.bottom(), "#e4ae59",
              style=Qt.PenStyle.DashLine)
         text(p, r.right()-210, 0, 210, 20, f"Prüffenster · {number(self.hours, 2).rstrip('0').rstrip(',')} h", GOLD, RIGHT)
         x = xp(f.x)

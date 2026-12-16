@@ -1,21 +1,31 @@
 # Kepler · Lichtkurven
 
-**Starte lokal `release\KeplerLichtkurve.exe` aus dem Ordner `KOI-4878.01`.** Für einen anderen Rechner die EXE mit `_internal`, `originale`, `blind` und `quellen.csv` mitnehmen. Das Programm arbeitet offline. Die [Quellenliste](../quellen.csv) enthält die Prüfsummen aller 30 Archivprodukte. Die Originaldaten und die gebaute Windows-Version bleiben lokal.
+**Starte lokal `release\KeplerLichtkurve.exe` aus dem Ordner `KOI-4878.01`.** Für einen anderen Rechner die EXE mit `_internal`, `originale`, `blind`, `lichtkurve` und `quellen.csv` mitnehmen. Das Programm arbeitet offline. Die [Quellenliste](../quellen.csv) enthält die Prüfsummen aller 30 Archivprodukte. Die Originaldaten und die gebaute Windows-Version bleiben lokal.
 
-## Ein erster Rundgang durch die drei Ansichten
+## Ein erster Rundgang durch die vier Ansichten
 
 1. **Lichtkurve** zeigt die Helligkeit über vier Jahre. Wähle bei PDCSAP mit aktivem Qualitätsfilter **Trendbereinigt · 72 h**. Die Abschnitte liegen nun auf einer gemeinsamen Skala. Weiße Zwischenräume sind Beobachtungslücken.
 2. Öffne **Periodensuche** und klicke auf eine blaue Spitze. Jeder Punkt steht für eine mögliche Wiederholung. Unten siehst du sofort, welche Messungen sie erzeugen. Das dunkle Mittel gibt jedem verwertbaren Termin gleiches Gewicht. Wenn die Spitzen zu dicht stehen, zoome mit dem Mausrad oder wähle eine Tabellenzeile. Ein Doppelklick zeigt wieder alle Treffer.
 3. Probiere **449 Tage** und **Großansicht**. In der **Phasenfaltung** steht die erwartete Mitte jedes Termins bei null Stunden. Vergleiche **Suchtreffer** und **Katalog**. Verschiebe die Periode um sechs Stunden. Bei festem Bezugspunkt verschiebt sich die zweite erwartete Mitte um sechs Stunden, die dritte bereits um zwölf. Die Umgebung jedes Termins wird neu berechnet.
 4. Wähle einen Termin in der Tabelle. Seine Kurve wird hervorgehoben. Über **Termin in Lichtkurve öffnen** kommst du zum ursprünglichen Datum. Probiere das auch für die Lücke in Q10 beim 316-Tage-Beispiel. Aus einem fehlenden Wert lässt sich keine Helligkeit ableiten.
+5. Unter **Signalprüfung → 96 Tage prüfen** öffnest du den besten Treffer des gespeicherten BLS-Laufs. Stelle die Dauer von 12 auf 16 Stunden und wieder zurück. **Lokaler Test → 100 000 Ziehungen starten** vergleicht dieselben Quartale an anderen Stellen. Wähle anschließend **Beste aus mehreren Dauern**. Wie ändert sich die Zahl der Treffer?
+6. **Ganze Suche** zeigt für den Referenzlauf sofort zwei gespeicherte Kontrollrechnungen. Vergleiche die orange Linie mit den blauen Balken. Ein Balken rechts der Linie steht für Kontrollsuchen mit noch höheren Spitzen. [Zur Auswertung des 96-Tage-Signals](signal96.md)
 
 ![Angeklickte Spitze und dazugehörige Messkurven unter dem Periodendiagramm](ergebnisse/perioden.png)
 
 ![Die überlagerten Termine des Katalogkandidaten mit gemeinsamer Zeitachse](ergebnisse/phasen.png)
 
-**Wissen** öffnet jeweils das zur Ansicht passende Kapitel. Die sechs bebilderten Abschnitte erklären Transit, Periodensuche, Faltung, Glättung, Datenquellen und Fehlalarme. Das vereinfachte Modell lässt sich getrennt von den Messdaten verändern.
+**Wissen** öffnet jeweils das zur Ansicht passende Kapitel. Zehn bebilderte Abschnitte erklären die Ansichten, die Einzeltermine und die beiden Zufallstests. Im Beispiel zur Signalprüfung kannst du das gelbe Fenster an den Messwerten des 96-Tage-Treffers verändern.
+
+![Wie ein Mittelwert am Fensterrand zustande kommt](ergebnisse/wissen96.png)
 
 ![Beispiel aus dem Wissensbereich mit um sechs Stunden verlängerter Periode](ergebnisse/wissen.png)
+
+## Wie prüfe ich meinen eigenen Treffer?
+
+Wähle die Spitze unter **Periodensuche** und öffne **Signalprüfung**. Die Regler ändern für alle Termine gemeinsam die Dauer und die zeitliche Lage. Die Flanken für den Helligkeitsvergleich bleiben fest. Der Abstand zur Referenz begrenzt beide Regler. Wähle in der Tabelle einen Termin aus, um ihn hervorzuheben. Die Spalte **Ohne** verrät, wie tief das Mittel ohne diesen Termin wäre.
+
+Wenn du das Fenster veränderst, musst du den lokalen Test erneut starten. Für kurze Perioden oder lückenhafte Quartale können getrennte Vergleichsfenster fehlen. Die ganze Suche lässt sich nur für BLS-Treffer wiederholen. Sie bewertet immer den ursprünglichen Peak mit den gewählten Suchgrenzen. **Neu berechnen** läuft im Hintergrund, kann bei 99 Durchläufen viele Minuten dauern und lässt sich abbrechen. Die ersten Läufe bleiben bei festem Startwert 960436 reproduzierbar. Die CSV der Signalprüfung enthält die Einzeltermine und alle verfügbaren Testergebnisse für das ausgewählte Kontrollverfahren.
 
 ## Woher kommen die Spitzen?
 

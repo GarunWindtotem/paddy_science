@@ -22,6 +22,10 @@ try {
     Move-Item -LiteralPath $built -Destination (Join-Path $root 'release')
     New-Item -ItemType Directory -Path 'release\originale' | Out-Null
     New-Item -ItemType Directory -Path 'release\blind\ergebnisse' | Out-Null
+    New-Item -ItemType Directory -Path 'release\lichtkurve\ergebnisse' | Out-Null
+    foreach ($name in @("bls.csv","global96.csv","sign96.csv")) {
+        Copy-Item -LiteralPath (Join-Path 'lichtkurve\ergebnisse' $name) -Destination 'release\lichtkurve\ergebnisse'
+    }
     Copy-Item -LiteralPath 'quellen.csv' -Destination 'release\quellen.csv'
     Copy-Item -LiteralPath 'blind\ergebnisse\treffer.csv' -Destination 'release\blind\ergebnisse\treffer.csv'
     foreach ($row in (Import-Csv -LiteralPath 'quellen.csv')) {

@@ -6,6 +6,8 @@ Weiter zur [Blindsuche über alle Messdaten](blind/README.md). Sie untersucht, o
 
 **Selbst nachsehen** · Im [Lichtkurvenprogramm für Windows](lichtkurve/README.md) kannst du alle 15 Quartale betrachten, im Periodendiagramm eine Spitze anklicken und die zugehörigen Lichtkurven übereinanderlegen. Der [Fenstervergleich](lichtkurve/fenster.md) zeigt den Effekt der Glättung an echten Messungen.
 
+Die **Signalprüfung** vergleicht eine gewählte Verdunkelung mit anderen Messfenstern und mit den stärksten Treffern ganzer Kontrollsuchen. Beim [96-Tage-Treffer](lichtkurve/signal96.md) zeigen acht von zehn Terminen einen Lichtverlust. In 62 von 99 Kontrollreihen mit verschobenen Messabschnitten findet die vollständige Suche eine mindestens so hohe Spitze.
+
 **Weitere Spur** · Die [Untersuchung zu 316,855 Tagen](signal316/README.md) umfasst die Kamerapixel und eine bedingte Modellrechnung. Diese Folge hat andere Termine als die hier beschriebenen 449 Tage von KOI-4878.01.
 
 Wird der Stern an den drei erwarteten Terminen tatsächlich dunkler? In allen drei Zeitfenstern liegt die mittlere Helligkeit unter dem lokalen Vergleichswert. **Am 18. August 2010 ist der Abfall am deutlichsten. Am 10. November 2011 hängt die Tiefe stark davon ab, wie man den Helligkeitsverlauf vor und nach dem Ereignis berücksichtigt.** Die gemeinsame Verdunkelung ist interessant. Ob ein Planet vor dem Stern vorbeizog, bleibt offen.
