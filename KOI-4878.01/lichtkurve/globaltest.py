@@ -7,6 +7,7 @@ Regeln nach Sichtung der Daten sind durch die Simulation nicht abgedeckt.
 """
 from csv import DictReader, DictWriter
 from dataclasses import dataclass
+from hashlib import sha256
 from math import isfinite, sqrt
 from pathlib import Path
 from statistics import NormalDist
@@ -14,6 +15,29 @@ from statistics import NormalDist
 import numpy as np
 
 from lichtkurve.suche import Peak, bls_mask, search
+
+SEED = 960436
+REFERENCES = {
+    "rotate": ("global96.csv", "f34c3a9ac53233009ff8b7e5795480b42393e79e11c61a60413cbe1b038a78cc"),
+    "sign": ("sign96.csv", "d9088346528ec614d1e54bd59ca21df54bcecbc771ba0a4a45ebfc5e097f7216"),
+}
+
+
+def saved_calibration(verified_dir, peak, bounds, span, method):
+    """Nur für vorab per SHA-256 geprüfte FITS und den unveränderten Suchbereich."""
+    if verified_dir is None or bounds != (.5, min(735., span/2)):
+        return None
+    name, expected = REFERENCES[method]
+    path = verified_dir / name
+    try:
+        if sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest() == expected:
+            result = load_csv(path)
+            if (result.original == peak and result.method == method and result.seed == SEED
+                    and len(result.controls) == 99 and (result.lo, result.hi) == (.5, 735.)):
+                return result
+    except (OSError, ValueError):
+        pass
+    return None
 
 
 @dataclass(frozen=True)
@@ -92,10 +116,11 @@ def _maximum(data, ppm, lo, hi, progress, cancelled):
     return peaks[0] if peaks else None
 
 
-def calibrate(data, ppm, lo, hi, runs, seed, progress, cancelled, method="rotate"):
+def calibrate(data, ppm, lo, hi, runs, seed, progress, cancelled, method="rotate", *, original=None):
     """Original und sämtliche Kontrollreihen mit derselben Suche bewerten.
 
     Bei Abbruch None. Ein Durchlauf ohne zulässige Spitze bleibt im Nenner.
+    Die Automatik übergibt das gerade auf denselben Daten berechnete Maximum.
     """
     if not isinstance(runs, int) or runs < 1 or not isinstance(seed, int) or seed < 0:
         raise ValueError("Kontrollzahl muss positiv und Startwert nicht negativ sein.")
@@ -104,13 +129,14 @@ def calibrate(data, ppm, lo, hi, runs, seed, progress, cancelled, method="rotate
     parts = sections(data, ppm)
     controls = []
     previous = -1
-    for run in range(runs+1):
+    start = int(original is not None)
+    for run in range(start, runs+1):
         if cancelled():
             return None
 
         def update(pct):
             nonlocal previous
-            current = (100 * run + pct) // (runs + 1)
+            current = (100 * (run-start) + pct) // (runs + 1-start)
             if current > previous:
                 progress(current)
                 previous = current

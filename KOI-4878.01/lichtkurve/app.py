@@ -16,13 +16,15 @@ from PySide6.QtWidgets import (
 from lichtkurve.ansicht import EVENTS, SOURCES, export, local_ppm, number, series, tdb
 from lichtkurve.daten import load_folder, moving_average
 from lichtkurve.diagramm import Chart
+from lichtkurve.einstieg import AutoPage
 from lichtkurve.labor import Labor
 from lichtkurve.pruefung import SignalPage
 from lichtkurve.suche import detrend
-from lichtkurve.wissen import Wissen
+from lichtkurve.wissen import EINSTIEG, Wissen
 
 BASE = (Path(sys.executable).resolve().parent if getattr(sys, "frozen", False)
         else Path(__file__).resolve().parents[1])
+AUTO = 4
 HINT = "Mausrad zum Zoomen   ·   Ziehen zum Verschieben   ·   Doppelklick für die Gesamtansicht"
 STYLE = """
 QWidget { font: 14px "Segoe UI"; color: #173755; }
@@ -144,7 +146,6 @@ class Window(QMainWindow):
         self.csv.setToolTip("Messreihen im sichtbaren Zeitbereich speichern")
         self.png.setToolTip("Aktuelles Diagramm als Bild speichern")
         self.open_folder = button(top, "FITS-Ordner öffnen", self.choose)
-        self.open_folder.setObjectName("accent")
 
         nav = row(layout)
         nav.setContentsMargins(16, 10, 16, 0)
@@ -154,6 +155,11 @@ class Window(QMainWindow):
             b.setObjectName("navButton")
             b.setCheckable(True)
             self.navigation.append(b)
+        self.home = button(nav, "Automatische Suche", lambda: self.show_page(AUTO))
+        self.home.setObjectName("navButton")
+        self.home.setCheckable(True)
+        nav.insertWidget(0, self.home)
+        self.navigation.append(self.home)
         nav.addStretch()
         self.context = label(nav, "")
         self.pages = QStackedWidget()
@@ -248,15 +254,25 @@ class Window(QMainWindow):
         self.check = SignalPage(self.lab)
         self.pages.addWidget(self.check)
         self.check.busy.connect(self.search_busy)
+        self.auto = AutoPage(self.lab)
+        self.pages.addWidget(self.auto)
+        self.auto.busy.connect(self.search_busy)
+        self.auto.updated.connect(self.refresh_nav)
+        self.auto.picked.connect(self.adopt_finding)
+        self.auto.details.connect(self.show_page)
+        self.auto.help_requested.connect(self.knowledge)
         self.lab.switch.connect(self.show_page)
         self.lab.jump.connect(self.from_fold)
         self.lab.updated.connect(self.refresh_nav)
         self.lab.busy.connect(self.search_busy)
-        self.navigation[0].setChecked(True)
+        self.pages.setCurrentIndex(AUTO)
+        self.home.setChecked(True)
+        self.auto.start.setEnabled(False)
+        self.auto.status.setText("Öffne zuerst einen Ordner mit Kepler-Lichtkurven.")
         self.enable(False)
 
     def enable(self, flag):
-        for widget in (self.card, self.panel, self.csv, self.png, *self.navigation):
+        for widget in (self.card, self.panel, self.csv, self.png, self.auto.start, *self.navigation):
             widget.setEnabled(flag)
 
     def search_busy(self, busy):
@@ -266,12 +282,31 @@ class Window(QMainWindow):
         if not busy:
             self.refresh_nav()
 
+    def adopt_finding(self):
+        report = self.auto.report
+        f = report.findings[self.auto.selected]
+        if self.lab.peaks is not report.peaks:
+            self.lab.use_search(report.peaks, report.bounds, f.peak.rank-1)
+        else:
+            self.lab.select(f.peak.rank-1)
+        self.check.activate()
+        self.check.restore()
+        self.check.cached[(*report.bounds, "rotate")] = report.controls
+        self.check.method.setCurrentIndex(0)
+        self.check.width_mode.setCurrentIndex(0)
+        self.check.local = f.local
+        self.check.show_local()
+        self.check.tab(0)
+
     def show_page(self, index):
-        if self.check.worker or self.lab.worker:
+        if self.check.worker or self.lab.worker or self.auto.worker:
             return
         if self.lab.pending.isActive():
             self.lab.recompute()
-        if index >= 2 and self.lab.result is None:
+        if (self.pages.currentIndex() == AUTO and index in (1, 2, 3)
+                and self.auto.stack.currentIndex() == 1):
+            self.adopt_finding()
+        if index in (2, 3) and self.lab.result is None:
             index = 1
         if index == 3:
             self.check.activate()
@@ -282,14 +317,17 @@ class Window(QMainWindow):
         active = self.pages.currentIndex()
         for i, b in enumerate(self.navigation):
             b.setChecked(i == active)
-        for b in self.navigation[2:]:
-            b.setEnabled(self.lab.result is not None and not (self.lab.worker or self.check.worker))
-        self.context.setText("PDCSAP   ·   Qualitätsflag 0" if active else "")
+        for b in self.navigation[2:4]:
+            b.setEnabled(self.lab.result is not None and not (self.lab.worker or self.check.worker or self.auto.worker))
+        self.context.setText("PDCSAP   ·   Qualitätsflag 0" if active in (1, 2, 3) else "")
         enabled = self.data is not None and (not active or self.lab.result is not None)
+        if active == AUTO:
+            enabled = self.auto.worker is None and self.auto.stack.currentIndex() == 1
         self.csv.setEnabled(enabled)
         self.png.setEnabled(enabled)
         self.csv.setToolTip(("Messreihen im sichtbaren Zeitbereich", "Alle Treffer der gewählten Suche",
-                             "Termine und gefaltete Messwerte", "Termine und verfügbare Testergebnisse")[active]
+                             "Termine und gefaltete Messwerte", "Termine und verfügbare Testergebnisse",
+                             "Erklärte Treffer und ihre Kennzahlen")[active]
                             + " speichern")
 
     def from_fold(self, event, duration):
@@ -324,7 +362,7 @@ class Window(QMainWindow):
         self.show_page(2)
 
     def load(self, folder):
-        if self.lab.worker is not None or self.check.worker is not None:
+        if self.lab.worker or self.check.worker or self.auto.worker:
             raise RuntimeError("Bitte zuerst die laufende Suche beenden.")
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
@@ -335,7 +373,10 @@ class Window(QMainWindow):
         self.data, self.folder, self.active = data, Path(folder), None
         self.enable(True)
         self.lab.load(data, ppm, self.folder, BASE)
-        self.show_page(0)
+        self.auto.reset()
+        self.check.cached.clear()
+        self.check.key = None
+        self.show_page(AUTO)
         quarters = np.unique(data.quarter)
         self.info.setText(f"KIC {data.kic}    ·    {len(quarters)} Quartale    ·    "
                           f"{number(len(data.time), 0)} Zeilen geladen")
@@ -472,7 +513,7 @@ class Window(QMainWindow):
 
     def save(self, suffix):
         index = self.pages.currentIndex()
-        part = (self.key, "Perioden", "Phasenfaltung", "Signalpruefung")[index]
+        part = (self.key, "Perioden", "Phasenfaltung", "Signalpruefung", "Automatische_Suche")[index]
         if index == 3:
             self.check.flush()
         path, _ = QFileDialog.getSaveFileName(self, "Ausschnitt speichern",
@@ -491,6 +532,8 @@ class Window(QMainWindow):
             QMessageBox.warning(self, "Speichern fehlgeschlagen", str(exc))
 
     def write_csv(self, path):
+        if self.pages.currentIndex() == AUTO:
+            return self.auto.write_csv(path)
         if self.pages.currentIndex() == 3:
             return self.check.write_csv(path)
         if self.pages.currentIndex():
@@ -500,12 +543,13 @@ class Window(QMainWindow):
                c.relative, c.hours, detrended=self.units.currentIndex() == 2)
 
     def knowledge(self):
-        dialog = Wissen(self, kapitel=self.pages.currentIndex())
+        index = self.pages.currentIndex()
+        dialog = Wissen(self, kapitel=EINSTIEG if index == AUTO else index)
         dialog.exec()
         dialog.deleteLater()
 
     def closeEvent(self, event):
-        worker = self.lab.worker or self.check.worker
+        worker = self.lab.worker or self.check.worker or self.auto.worker
         if worker and worker.isRunning():
             worker.requestInterruption()
             worker.wait()
@@ -531,6 +575,12 @@ def smoke(app, w, folder, output=None):
         raise ValueError("Unvollständige Beispieldaten")
     if len(w.chart.valid) != 45267:
         raise ValueError("Unerwartete Anzahl gültiger Messpunkte")
+    if w.pages.currentIndex() != AUTO or not w.auto.start.isEnabled():
+        raise ValueError("Einstieg in die automatische Suche fehlt.")
+    if output:
+        w.grab().save(str(output / "automatik.png"))
+    w.navigation[0].click()
+    app.processEvents()
     if output:
         w.grab().save(str(output / "gesamt.png"))
     w.jumps[1].click()
@@ -624,6 +674,31 @@ def smoke(app, w, folder, output=None):
         raise ValueError("BLS-Probelauf fehlgeschlagen. " + lab.message.text())
     if output:
         w.grab().save(str(output / "bls.png"))
+    w.home.click()
+    auto = w.auto
+    auto.start.click()
+    if not auto.worker or not auto.worker.wait(180_000):
+        raise ValueError("Automatische Suche dauert zu lange.")
+    app.processEvents()
+    app.processEvents()
+    if not auto.report or not auto.report.saved or len(auto.report.findings) != 7:
+        raise ValueError("Automatische Suche fehlgeschlagen. " + auto.alert.text())
+    first = auto.report.findings[0]
+    if (first.dimmer, first.folded.n, first.rate.hits, first.rate.n) != (8, 10, 62, 99):
+        raise ValueError("Unerwarteter Zufallsvergleich für den stärksten Treffer.")
+    if output:
+        w.grab().save(str(output / "automatik-ergebnis.png"))
+        w.write_csv(output / "automatik.csv")
+    auto.choices[6].click()
+    auto.open_details.click()
+    if w.pages.currentIndex() != 3 or lab.peak.rank != 66 or not w.check.local:
+        raise ValueError("Die automatische Auswahl wurde nicht übernommen.")
+    learn = Wissen(w, kapitel=EINSTIEG)
+    learn.show()
+    app.processEvents()
+    if output:
+        learn.grab().save(str(output / "automatik-wissen.png"))
+    learn.close()
     w.close()
 
 

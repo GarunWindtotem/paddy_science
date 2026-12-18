@@ -2,7 +2,49 @@
 
 **Starte lokal `release\KeplerLichtkurve.exe` aus dem Ordner `KOI-4878.01`.** Für einen anderen Rechner die EXE mit `_internal`, `originale`, `blind`, `lichtkurve` und `quellen.csv` mitnehmen. Das Programm arbeitet offline. Die [Quellenliste](../quellen.csv) enthält die Prüfsummen aller 30 Archivprodukte. Die Originaldaten und die gebaute Windows-Version bleiben lokal.
 
-## Ein erster Rundgang durch die vier Ansichten
+## Ein Klick für die erste Einschätzung
+
+Nach dem Öffnen sind die Kepler-Daten schon geladen. Klicke auf **Suche starten**. Du brauchst weder eine Umlaufzeit noch die Dauer eines Einbruchs zu kennen. Bei **Abbrechen** kannst du zum letzten vollständigen Ergebnis zurückkehren.
+
+![Einstieg mit einem Beispiel für drei Verdunkelungen](ergebnisse/automatik.png)
+
+**Lies zuerst den blauen Satz.** Er fasst die Einschätzung zusammen. Wähle links einen Zeitabstand, wenn du mehr erfahren möchtest. Im folgenden Beispiel hat die Suche selbst den Abstand von 96,04 Tagen gefunden.
+
+![Die automatische Auswertung der Messungen für den stärksten Treffer](ergebnisse/automatik-ergebnis.png)
+
+- **Was hat Kepler gesehen?** Von 15 erwarteten Terminen sind zehn gut beobachtet. Achtmal ist der Stern dunkler, zweimal heller. Die fünf grauen Striche stehen für fehlende oder unzureichende Messungen. Bei vielen Terminen zeigt ein Balken die Anteile. Auf größeren Bildschirmen zeigt die blaue Kurve darunter den mittleren Verlauf. Der gelbe Bereich markiert die geprüfte Dauer.
+- **Könnte das Zufall sein?** Wir verschieben die Helligkeitswerte innerhalb der einzelnen Messabschnitte. Bei jeder Kontrolle darf die Suche wieder alle Zeitabstände ausprobieren. In 62 von 99 Kontrollsuchen findet sie irgendwo ein mindestens ebenso starkes Muster. Darum bleibt offen, was hinter dem Einbruch steckt.
+- **Wohin führt ein Klick?** Mit **Messungen ansehen** öffnest du die Signalprüfung für den ausgewählten Treffer. **Alle Treffer** zeigt die Rangliste und das Periodendiagramm. Mit **Automatische Suche** kommst du zurück. **Wie funktioniert das?** öffnet die bebilderte Erklärung.
+
+![Bebilderte Anleitung zu Terminen und Kontrollsuchen](ergebnisse/automatik-wissen.png)
+
+## Welche Muster werden näher untersucht?
+
+Die Automatik berechnet die [BLS-Suche](#woher-kommen-die-spitzen) jedes Mal neu. Sie verwendet die korrigierten Messungen mit Qualitätsflag 0 und prüft Zeitabstände von einem halben Tag bis zur halben nutzbaren Messspanne, höchstens 735 Tage. Beim Stern KIC 11804437 sind das 60.755 Abstände und 34.777 Messwerte. Anschließend prüft das Programm die fünf stärksten Treffer einzeln. Rang 1 bedeutet nur, dass dieser Treffer in der Suche am stärksten war.
+
+Für die vollständigen Beispieldaten zeigt **Zum Vergleich** zwei weitere Treffer aus demselben Lauf. Die frühere 316,855-Tage-Periode und die 449,015-Tage-Katalogperiode dienen erst nach der Suche als Orientierung. Es erscheint der jeweils nächstgelegene Treffer innerhalb von 0,25 Tagen, wenn er noch nicht in der Auswahl steht. Verschiedene Perioden können dieselben Messpunkte nutzen. Zum Beispiel enthalten die Ergebnisse für 462,64, 243,44 und 316,88 Tage alle denselben Einbruch in Quartal 7.
+
+| Rang | Zeitabstand | Dunkler / auswertbar | Kontrollsuchen mindestens gleich stark |
+|---:|---:|---:|---:|
+| 1 | 96,04 Tage | 8 / 10 | 62 / 99 |
+| 2 | 136,62 Tage | 8 / 8 | 91 / 99 |
+| 3 | 462,64 Tage | 3 / 3 | 96 / 99 |
+| 4 | 447,29 Tage | 3 / 3 | 96 / 99 |
+| 5 | 243,44 Tage | 3 / 3 | 96 / 99 |
+| 31 | 316,88 Tage | 3 / 3 | 99 / 99 |
+| 66 | 449,01 Tage | 3 / 3 | 99 / 99 |
+
+Die [Tabelle zum Nachrechnen](ergebnisse/automatik.csv) enthält auch die Tiefe ohne den stärksten Einbruch, gemeinsam genutzte Messpunkte nach Rang und die Ergebnisse des lokalen Vergleichs. Fehlen genügend getrennte Vergleichsfenster, bleibt der lokale Test leer und die letzte Spalte erklärt den Grund. Das betrifft hier Rang 3. Der Vergleich ganzer Suchen bleibt möglich.
+
+### Wann empfiehlt die Automatik weitere Beobachtungen?
+
+Als einfache Vorauswahl gelten drei Bedingungen. Mindestens drei Termine müssen auswertbar sein. Bei mehr als der Hälfte muss der Stern dunkler sein und der mittlere Lichtverlust muss auch ohne den stärksten Einbruch positiv bleiben. Zusätzlich soll die geschätzte Fehlalarmrate für die ganze Suche höchstens 5 % betragen. Das ist eine gewählte Arbeitsgrenze für die Nachprüfung. Daraus lässt sich keine Wahrscheinlichkeit für einen Planeten ableiten.
+
+Zur Schätzung teilt das Programm die Zahl mindestens gleich starker Kontrollsuchen plus eins durch die Zahl aller Kontrollen plus eins. Wenn die Schätzung über 5 % liegt, das 95-%-Wilson-Intervall der simulierten Häufigkeit aber bis unter diese Grenze reicht, weist die Automatik bei wiederholbaren Einbrüchen auf die Unsicherheit hin. Bei den Beispieldaten stammen die 99 Kontrollen aus der [vollständigen Kontrollrechnung](signal96.md). Vor ihrer Verwendung prüft das Programm die Dateien, die Suchgrenzen und den stärksten neu berechneten Treffer. Ohne passenden Vergleich rechnet es 19 Kontrollsuchen im Hintergrund. Das ist ein erster, grober Test und kann mehrere Minuten dauern. Über **Signalprüfung → Ganze Suche** kannst du mehr Kontrollen durchführen. Die automatische Zusammenfassung bleibt beim ursprünglichen Lauf.
+
+Eine Verschiebung kann echte Ereignisse mitnehmen, besonders bei wenigen zusammenhängenden Abschnitten. Außerdem können Sterne oder die Kamera selbst Helligkeitsschwankungen verursachen. Die Suche kann schwache Planeten übersehen. Ein auffälliges Ergebnis braucht eigene Nachbeobachtungen.
+
+## Rundgang durch die vier Detailansichten
 
 1. **Lichtkurve** zeigt die Helligkeit über vier Jahre. Wähle bei PDCSAP mit aktivem Qualitätsfilter **Trendbereinigt · 72 h**. Die Abschnitte liegen nun auf einer gemeinsamen Skala. Weiße Zwischenräume sind Beobachtungslücken.
 2. Öffne **Periodensuche** und klicke auf eine blaue Spitze. Jeder Punkt steht für eine mögliche Wiederholung. Unten siehst du sofort, welche Messungen sie erzeugen. Das dunkle Mittel gibt jedem verwertbaren Termin gleiches Gewicht. Wenn die Spitzen zu dicht stehen, zoome mit dem Mausrad oder wähle eine Tabellenzeile. Ein Doppelklick zeigt wieder alle Treffer.
@@ -15,7 +57,7 @@
 
 ![Die überlagerten Termine des Katalogkandidaten mit gemeinsamer Zeitachse](ergebnisse/phasen.png)
 
-**Wissen** öffnet jeweils das zur Ansicht passende Kapitel. Zehn bebilderte Abschnitte erklären die Ansichten, die Einzeltermine und die beiden Zufallstests. Im Beispiel zur Signalprüfung kannst du das gelbe Fenster an den Messwerten des 96-Tage-Treffers verändern.
+**Wissen** öffnet jeweils das zur Ansicht passende Kapitel. Auf den bebilderten Einstieg folgen zehn Kapitel zu den Ansichten, Einzelterminen und Zufallstests. Im Beispiel zur Signalprüfung kannst du das gelbe Fenster an den Messwerten des 96-Tage-Treffers verändern.
 
 ![Wie ein Mittelwert am Fensterrand zustande kommt](ergebnisse/wissen96.png)
 

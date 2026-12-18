@@ -10,7 +10,8 @@ from lichtkurve.daten import load_folder
 from lichtkurve.globaltest import load_csv
 from lichtkurve.lokal import evaluate, leave_one_out, local_test
 from lichtkurve.wissen import (
-    APERTURE, DEPTHS96, KAPITEL, PEAKS, PIXELS, POINTS96, WINDOWS96, Wissen,
+    APERTURE, DEPTHS96, EINSTIEG, KAPITEL, KONTROLLEN96, PEAKS, PIXELS, POINTS96,
+    TERMINE96, WINDOWS96, Wissen,
 )
 
 
@@ -33,6 +34,8 @@ class Beispiele(unittest.TestCase):
             self.assertEqual(tuple(result.x), tuple(range(-22, 23, 4)))
             self.assertEqual(tuple(result.average.round(1)), POINTS96)
             if duration == 12:
+                self.assertEqual(tuple(0 if not e.good else -1 if e.depth > 0 else 1
+                                       for e in result.events), TERMINE96)
                 self.assertEqual(tuple((e.q, round(e.depth, 1)) for e in result.events if e.good), DEPTHS96)
                 depths = [d for d, e in zip(leave_one_out(result), result.events) if e.good]
                 self.assertEqual((round(min(depths), 1), round(max(depths), 1)), (33.4, 44.3))
@@ -48,6 +51,7 @@ class Beispiele(unittest.TestCase):
         self.assertEqual((controls.method, round(controls.original.period, 5)), ("rotate", 96.04362))
         rate = controls.stats()
         self.assertEqual((rate.hits, rate.n, rate.fap), (62, 99, .63))
+        self.assertEqual((rate.hits, rate.n), KONTROLLEN96)
 
     def test_blind_peaks(self):
         with (ROOT / "blind/ergebnisse/treffer.csv").open(encoding="utf-8-sig") as file:
@@ -101,9 +105,10 @@ class Kapitel(unittest.TestCase):
     def test_chapter_navigation_and_small_window(self):
         w = self.w
         w.resize(w.minimumSize())
-        w.topics.button(0).click()
+        w.topics.button(EINSTIEG).click()
         self.assertFalse(w.back.isEnabled())
-        for index, (_, question, _, alternative, blocks) in enumerate(KAPITEL):
+        for index in (10, *range(10)):
+            _, question, _, alternative, blocks = KAPITEL[index]
             # Scrollfläche und umbrechende Texte passen sich nacheinander an.
             for _ in range(5):
                 self.app.processEvents()
@@ -121,6 +126,30 @@ class Kapitel(unittest.TestCase):
             w.scroll.verticalScrollBar().setValue(w.scroll.verticalScrollBar().maximum())
             w.next.click()
         self.assertFalse(w.isVisible())
+
+    def test_auto_intro_small_window(self):
+        w = Wissen(kapitel=10)
+        self.addCleanup(w.close)
+        w.resize(780, 470)
+        w.show()
+        for _ in range(3):
+            self.app.processEvents()
+        self.assertEqual((w.width(), w.height()), (780, 470))
+        self.assertEqual(w.kapitel, EINSTIEG)
+        self.assertEqual(w.topics.checkedButton().text(), "Automatische Suche")
+        self.assertIn("Suche starten", w.intro.text())
+        self.assertIn("62 von 99", w.image.accessibleDescription())
+        self.assertFalse(w.demo.isVisible())
+        self.assertEqual(w.count.text(), "Einstieg")
+        self.assertTrue(all(b.height() >= 22 for b in w.topics.buttons()))
+        self.assertFalse(w.back.isEnabled())
+        first = w.image.grab().toImage()
+        w.next.click()
+        self.assertEqual(w.kapitel, 0)
+        self.assertNotEqual(first, w.image.grab().toImage())
+        w.back.click()
+        self.assertEqual(w.kapitel, 10)
+        self.assertEqual(w.image.grab().toImage(), first)
 
     def test_signal_demo_and_navigation(self):
         w = Wissen(kapitel=3)

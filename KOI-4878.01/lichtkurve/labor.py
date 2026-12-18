@@ -428,13 +428,19 @@ class Labor(QWidget):
             self.message.setText("Suche abgebrochen." if self.cancelled else
                                  "Kein neuer Treffer mit mindestens drei belegten Terminen.")
         else:
-            self.bls, self.bls_bounds = worker.result, worker.bounds
-            self.method.model().item(1).setEnabled(True)
-            self.method.blockSignals(True)
-            self.method.setCurrentIndex(1)
-            self.method.blockSignals(False)
-            self.change_source()
+            self.use_search(worker.result, worker.bounds)
         worker.deleteLater()
+
+    def use_search(self, peaks, bounds, index=0):
+        """Übernimm einen vollständigen Lauf aus der manuellen oder automatischen Suche."""
+        self.bls, self.bls_bounds = peaks, bounds
+        self.method.model().item(1).setEnabled(True)
+        self.method.blockSignals(True)
+        self.method.setCurrentIndex(1)
+        self.method.blockSignals(False)
+        self.change_source()
+        if index:
+            self.select(index)
 
     def on_zoom(self, lo, hi):
         count = sum(lo <= p.period <= hi for p in self.peaks)

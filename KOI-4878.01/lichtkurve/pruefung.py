@@ -13,16 +13,10 @@ from PySide6.QtWidgets import (
 )
 
 from lichtkurve.ansicht import number, tdb
-from lichtkurve.globaltest import calibrate, load_csv
+from lichtkurve.globaltest import SEED, calibrate, saved_calibration
 from lichtkurve.grafiken import GOLD, RIGHT, Overlay, labels, line, text
-from lichtkurve.labor import CATALOG, Rows, button, card, checked, decimal, label, row, table
+from lichtkurve.labor import CATALOG, Rows, button, card, decimal, label, row, table
 from lichtkurve.lokal import evaluate, leave_one_out, limits, local_test
-
-SEED = 960436
-REFERENCES = {
-    "rotate": ("global96.csv", "f34c3a9ac53233009ff8b7e5795480b42393e79e11c61a60413cbe1b038a78cc"),
-    "sign": ("sign96.csv", "d9088346528ec614d1e54bd59ca21df54bcecbc771ba0a4a45ebfc5e097f7216"),
-}
 
 
 class Trial(QThread):
@@ -395,20 +389,12 @@ class SignalPage(QWidget):
             result = self.cached[key]
             return result if result.original == self.lab.peaks[0] else None
         lab = self.lab
-        if not lab.reference_bls or (lo, hi) != (.5, min(735., np.ptp(lab.ready)/2)):
+        if not lab.archive:
             return None
-        name, digest = REFERENCES[method]
-        path = lab.results_dir / name
-        try:
-            if checked(path, digest):
-                result = load_csv(path)
-                if (result.original == lab.peaks[0] and result.method == method
-                        and len(result.controls) == 99):
-                    self.cached[key] = result
-                    return result
-        except (OSError, ValueError):
-            pass
-        return None
+        result = saved_calibration(lab.results_dir, lab.peaks[0], (lo, hi), np.ptp(lab.ready), method)
+        if result is not None:
+            self.cached[key] = result
+        return result
 
     def show_global(self):
         self.global_plot.assign()

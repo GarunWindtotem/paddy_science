@@ -357,7 +357,40 @@ KAPITEL = (
              "Die Ursache der beiden Beispiele bleibt offen."),
         ),
     ),
+    (
+        "Automatische Suche", "Wird der Stern regelmäßig dunkler?",
+        "Klicke auf <b>Suche starten</b>. Das Programm probiert viele Zeitabstände aus "
+        "und prüft die fünf stärksten Treffer. Beim Stern KIC 11804437 liegt ein Abstand "
+        "von <b>rund 96 Tagen</b> auf Platz eins. Für einen Planetennachweis reicht das noch nicht.",
+        "Bei rund 96 Tagen Abstand gibt es 15 erwartete Termine. Der Stern ist achtmal "
+        "dunkler und zweimal heller. Fünf Termine bleiben offen. In 62 von 99 Kontrollsuchen "
+        "findet sich irgendwo ein mindestens ebenso starkes Muster.",
+        (
+            ("Was spricht für das Muster?",
+             "Von 15 erwarteten Terminen bleiben fünf offen, weil Messwerte fehlen. "
+             "An <b>acht der zehn übrigen Termine</b> ist der Stern dunkler als davor und "
+             "danach. Selbst wenn wir den stärksten Einbruch weglassen, bleibt das im "
+             "Mittel so."),
+            ("Könnte das auch Zufall sein?",
+             "Für jede Kontrollsuche verschieben wir die Helligkeitswerte in jedem "
+             "Messabschnitt um ein zufällig gewähltes Stück. Zeiten und Lücken bleiben gleich. "
+             "Dann probieren wir wieder <b>alle Zeitabstände</b> aus."),
+            ("Warum sind wir bei 96 Tagen vorsichtig?",
+             "In <b>62 von 99 Kontrollsuchen</b> finden wir irgendwo ein mindestens ebenso "
+             "starkes Muster. Solche Treffer sind also auch nach dem Verschieben häufig. "
+             "Wie wahrscheinlich ein Planet ist, lässt sich daraus nicht ablesen."),
+            ("Was kann ich mir als Nächstes ansehen?",
+             "Wähle einen Treffer und klicke <b>Messungen ansehen</b>. Dort kannst du "
+             "die einzelnen Einbrüche vergleichen. <b>Alle Treffer</b> öffnet die "
+             "Periodensuche. Für diesen Stern siehst du die bereits untersuchten Abstände "
+             "von etwa 316,9 und 449 Tagen separat zum Vergleich."),
+        ),
+    ),
 )
+
+# Die vier Analyseansichten verweisen direkt auf die Kapitel 0 bis 3.
+EINSTIEG = len(KAPITEL) - 1
+REIHENFOLGE = (EINSTIEG, *range(EINSTIEG))
 
 INK = "#133756"
 BLUE = "#155ea9"
@@ -373,6 +406,10 @@ POINTS96 = (23.7, 14.5, -9.4, -9.6, -41.7, -32.1, -24.6, -34.2, -.2, -14.8, 3., 
 DEPTHS96 = ((4, 75.1), (5, 25.5), (6, -5.7), (7, 29.5), (9, -3.6),
             (10, 55.1), (11, 52.6), (13, 92.3), (14, 30.2), (15, 42.0))
 WINDOWS96 = ((8, 27.7), (12, 39.3), (16, 33.6))
+# Aus ergebnisse/signal96.csv und global96.csv. Die Zeichen beschreiben
+# den Helligkeitsverlauf in zeitlicher Reihenfolge. 0 bedeutet hier offen.
+TERMINE96 = (0, 0, -1, -1, 1, -1, 0, 1, -1, -1, 0, -1, -1, -1, 0)
+KONTROLLEN96 = (62, 99)
 
 # Aus blind/ergebnisse/treffer.csv, auf drei Nachkommastellen gerundet.
 PEAKS = ((2, 133.405, 6.717), (17, 196.899, 5.941), (14, 316.855, 6.040),
@@ -594,6 +631,40 @@ def _gaps(p, w):
     _text(p, w/2, 171, "KIC 11804437  ·  PDCSAP im 8-Stunden-Suchfenster", QUIET, size=12)
 
 
+def _automatisch(p, w):
+    """Ein Zeichen je Termin, darunter die Auswertung der ganzen Kontrollsuchen."""
+    _text(p, w/2, 17, "15 erwartete Termine im Abstand von rund 96 Tagen", INK, True)
+    colors = {-1: BLUE, 1: TEAL, 0: QUIET}
+
+    def mark(x, y, direction):
+        if direction == 0:
+            _line(p, [(x-5, y), (x+5, y)], QUIET, 2)
+        else:
+            _line(p, [(x-6, y+4*direction), (x, y-4*direction),
+                      (x+6, y+4*direction)], colors[direction], 2.7)
+
+    step = (w-32) / len(TERMINE96)
+    for i, direction in enumerate(TERMINE96):
+        x = 16 + (i+.5)*step
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor({-1: "#d2e6fc", 1: "#cceee9", 0: "#e1e9f1"}[direction]))
+        p.drawRoundedRect(QRectF(x-step/2+2, 34, step-4, 28), 5, 5)
+        mark(x, 48, direction)
+    for i, (direction, label) in enumerate(((-1, "dunkler"), (1, "heller"), (0, "offen"))):
+        x = (i+.5)*w/3
+        mark(x-35, 79, direction)
+        _text(p, x+8, 79, f"{TERMINE96.count(direction)} {label}", colors[direction], True)
+
+    _line(p, [(18, 98), (w-18, 98)], GRID, 1)
+    strong, total = KONTROLLEN96
+    _text(p, w/2, 116, f"{total} Kontrollsuchen im Vergleich zum 96-Tage-Treffer", INK, True)
+    split = 16 + strong/total*(w-32)
+    p.fillRect(QRectF(16, 133, split-16, 15), QColor("#bd6c10"))
+    p.fillRect(QRectF(split, 133, w-16-split, 15), QColor("#b6cadd"))
+    _text(p, (16+split)/2, 167, f"{strong} mindestens so stark", GOLD, True)
+    _text(p, (split+w-16)/2, 167, f"{total-strong} schwächer", QUIET, True)
+
+
 class Grafik(QWidget):
     def __init__(self):
         super().__init__()
@@ -614,7 +685,7 @@ class Grafik(QWidget):
                 _window(p, self.width(), self.duration)
             else:
                 (_transit, _periods, None, None, _events, _draws, _maxima,
-                 _average, _pixels, _gaps)[self.kapitel](p, self.width())
+                 _average, _pixels, _gaps, _automatisch)[self.kapitel](p, self.width())
 
 
 def _label(layout, text="", role=""):
@@ -665,11 +736,12 @@ class Wissen(QDialog):
         side.setSpacing(3)
         _label(side, "Kepler  ·  Wissen", "headline")
         self.topics = QButtonGroup(self)
-        for i, topic in enumerate(KAPITEL):
+        for i in REIHENFOLGE:
             if i in (0, 4, 7):
                 side.addSpacing(3)
                 _label(side, {0: "DIE ANSICHTEN", 4: "SIGNAL VERSTEHEN", 7: "VERTIEFEN"}[i], "section")
-            btn = _button(side, f"{i+1}    {topic[0]}", lambda _, k=i: self.show_topic(k))
+            title = KAPITEL[i][0] if i == EINSTIEG else f"{i+1}    {KAPITEL[i][0]}"
+            btn = _button(side, title, lambda _, k=i: self.show_topic(k))
             btn.setObjectName("topic")
             btn.setCheckable(True)
             btn.setMaximumHeight(40)
@@ -722,7 +794,7 @@ class Wissen(QDialog):
         main.addLayout(nav_row)
         self.count = _label(nav_row, role="caption")
         nav_row.setStretch(0, 1)
-        self.back = _button(nav_row, "Zurück", lambda: self.show_topic(self.kapitel - 1))
+        self.back = _button(nav_row, "Zurück", lambda: self.show_topic(REIHENFOLGE[self.position-1]))
         self.next = _button(nav_row, "Weiter", self.advance)
         self.next.setObjectName("accent")
         self.show_topic(kapitel if kapitel in range(len(KAPITEL)) else 0)
@@ -749,9 +821,10 @@ class Wissen(QDialog):
             if j < len(blocks):
                 heading.setText(blocks[j][0])
                 body.setText(blocks[j][1])
-        self.count.setText(f"Kapitel {index+1} von {len(KAPITEL)}")
-        self.back.setEnabled(index > 0)
-        self.next.setText("Weiter" if index+1 < len(KAPITEL) else "Fertig")
+        self.position = REIHENFOLGE.index(index)
+        self.count.setText("Einstieg" if index == EINSTIEG else f"Kapitel {index+1} von {len(KAPITEL)-1}")
+        self.back.setEnabled(self.position > 0)
+        self.next.setText("Weiter" if self.position+1 < len(REIHENFOLGE) else "Fertig")
         self.scroll.verticalScrollBar().setValue(0)
 
     def shift_demo(self, choice):
@@ -775,7 +848,7 @@ class Wissen(QDialog):
         self.image.update()
 
     def advance(self):
-        if self.kapitel + 1 == len(KAPITEL):
+        if self.position + 1 == len(REIHENFOLGE):
             self.accept()
         else:
-            self.show_topic(self.kapitel + 1)
+            self.show_topic(REIHENFOLGE[self.position + 1])
