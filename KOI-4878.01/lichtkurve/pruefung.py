@@ -103,6 +103,7 @@ def sheet(stack):
 
 class SignalPage(QWidget):
     busy = Signal(bool)
+    calibrated = Signal(object)
 
     def __init__(self, lab):
         super().__init__()
@@ -259,9 +260,11 @@ class SignalPage(QWidget):
         self.model = CATALOG if lab.catalog else lab.peak
         self.period = lab.period
         self.is_bls = not lab.catalog and lab.method.currentIndex() != 0
-        self.quick.setVisible(bool(lab.reference_bls))
+        self.quick.setVisible(bool(lab.reference_bls) and not lab.round_index)
         self.width_mode.setCurrentIndex(0)
         source = "Katalog" if lab.catalog else ("BLS" if self.is_bls else "Archiv")
+        if lab.round_index:
+            source += f" · Runde {lab.round_index+1}"
         if lab.shift.value():
             source += " · verschoben"
         self.heading.setText(f"{source}   ·   {number(self.period, 5)} Tage")
@@ -389,7 +392,7 @@ class SignalPage(QWidget):
             result = self.cached[key]
             return result if result.original == self.lab.peaks[0] else None
         lab = self.lab
-        if not lab.archive:
+        if not lab.archive or lab.round_index:
             return None
         result = saved_calibration(lab.results_dir, lab.peaks[0], (lo, hi), np.ptp(lab.ready), method)
         if result is not None:
@@ -417,7 +420,9 @@ class SignalPage(QWidget):
         note = ("Messzeiten bleiben fest, die Messwerte rotieren abschnittsweise." if method == "rotate"
                 else "Die Vorzeichenprobe setzt annähernd symmetrische Schwankungen voraus.")
         self.global_help.setText(note + " Es zählt der ursprüngliche Peak vor manuellen Änderungen. "
-                                 "Die Fehlalarmrate ist keine Wahrscheinlichkeit für einen Planeten.")
+                                 "Die Fehlalarmrate ist keine Wahrscheinlichkeit für einen Planeten."
+                                 + (" Der Vergleich gilt nur für die verbliebenen Messungen dieser Runde."
+                                    if self.lab.round_index else ""))
         result = self.calibration()
         self.run_global.setToolTip("Original und alle Kontrollen erneut rechnen. Der volle Bereich "
                                    "kann viele Minuten dauern. Abbruch jederzeit möglich.")
@@ -481,6 +486,7 @@ class SignalPage(QWidget):
                 self.notice.setText("Das neu berechnete Maximum weicht ab. Bitte die BLS-Suche wiederholen.")
             else:
                 self.cached[self.cache_key()] = job.result
+                self.calibrated.emit(job.result)
                 self.show_global()
                 self.notice.hide()
         else:

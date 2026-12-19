@@ -19,8 +19,9 @@ from lichtkurve.diagramm import Chart
 from lichtkurve.einstieg import AutoPage
 from lichtkurve.labor import Labor
 from lichtkurve.pruefung import SignalPage
-from lichtkurve.suche import detrend
-from lichtkurve.wissen import EINSTIEG, Wissen
+from lichtkurve.sterne import EXAMPLES, Stars
+from lichtkurve.suche import bls_mask, detrend
+from lichtkurve.wissen import EINSTIEG, MEHRSTUFIG, STERN_LADEN, Wissen
 
 BASE = (Path(sys.executable).resolve().parent if getattr(sys, "frozen", False)
         else Path(__file__).resolve().parents[1])
@@ -146,6 +147,9 @@ class Window(QMainWindow):
         self.csv.setToolTip("Messreihen im sichtbaren Zeitbereich speichern")
         self.png.setToolTip("Aktuelles Diagramm als Bild speichern")
         self.open_folder = button(top, "FITS-Ordner öffnen", self.choose)
+        self.stars = button(top, "Stern laden", self.choose_star)
+        self.stars.setObjectName("accent")
+        self.stars.setToolTip("Beispiele, gespeicherte Sterne und Download über die KIC-Nummer")
 
         nav = row(layout)
         nav.setContentsMargins(16, 10, 16, 0)
@@ -255,12 +259,13 @@ class Window(QMainWindow):
         self.pages.addWidget(self.check)
         self.check.busy.connect(self.search_busy)
         self.auto = AutoPage(self.lab)
+        self.check.calibrated.connect(self.auto.add_comparison)
         self.pages.addWidget(self.auto)
         self.auto.busy.connect(self.search_busy)
         self.auto.updated.connect(self.refresh_nav)
         self.auto.picked.connect(self.adopt_finding)
         self.auto.details.connect(self.show_page)
-        self.auto.help_requested.connect(self.knowledge)
+        self.auto.help_requested.connect(lambda: self.knowledge(chapter=MEHRSTUFIG))
         self.lab.switch.connect(self.show_page)
         self.lab.jump.connect(self.from_fold)
         self.lab.updated.connect(self.refresh_nav)
@@ -268,7 +273,7 @@ class Window(QMainWindow):
         self.pages.setCurrentIndex(AUTO)
         self.home.setChecked(True)
         self.auto.start.setEnabled(False)
-        self.auto.status.setText("Öffne zuerst einen Ordner mit Kepler-Lichtkurven.")
+        self.auto.status.setText("Wähle oben „Stern laden“ oder öffne einen FITS-Ordner.")
         self.enable(False)
 
     def enable(self, flag):
@@ -277,21 +282,32 @@ class Window(QMainWindow):
 
     def search_busy(self, busy):
         self.open_folder.setDisabled(busy)
+        self.stars.setDisabled(busy)
         for button_ in self.navigation:
             button_.setDisabled(busy)
         if not busy:
             self.refresh_nav()
 
     def adopt_finding(self):
-        report = self.auto.report
+        report = self.auto.current
+        idx = self.auto.round_index
         f = report.findings[self.auto.selected]
+        self.lab.first_report = self.auto.report
         if self.lab.peaks is not report.peaks:
-            self.lab.use_search(report.peaks, report.bounds, f.peak.rank-1)
+            residual = None
+            if idx:
+                data = report.data
+                residual = idx, data, report.ppm, data.time[bls_mask(data, report.ppm)]
+            self.lab.use_search(report.peaks, report.bounds, f.peak.rank-1, residual=residual)
         else:
             self.lab.select(f.peak.rank-1)
         self.check.activate()
         self.check.restore()
-        self.check.cached[(*report.bounds, "rotate")] = report.controls
+        if report.controls is not None:
+            key = (*report.bounds, "rotate")
+            cached = self.check.cached.get(key)
+            if not cached or cached.original != report.peaks[0] or len(cached.controls) <= len(report.controls.controls):
+                self.check.cached[key] = report.controls
         self.check.method.setCurrentIndex(0)
         self.check.width_mode.setCurrentIndex(0)
         self.check.local = f.local
@@ -319,7 +335,9 @@ class Window(QMainWindow):
             b.setChecked(i == active)
         for b in self.navigation[2:4]:
             b.setEnabled(self.lab.result is not None and not (self.lab.worker or self.check.worker or self.auto.worker))
-        self.context.setText("PDCSAP   ·   Qualitätsflag 0" if active in (1, 2, 3) else "")
+        caption = (f"Runde {self.lab.round_index+1}  ·  Restreihe" if self.lab.round_index else
+                   "PDCSAP   ·   Qualitätsflag 0")
+        self.context.setText(caption if active in (1, 2, 3) else "")
         enabled = self.data is not None and (not active or self.lab.result is not None)
         if active == AUTO:
             enabled = self.auto.worker is None and self.auto.stack.currentIndex() == 1
@@ -361,25 +379,30 @@ class Window(QMainWindow):
                 self.lab.choose_model(True)
         self.show_page(2)
 
-    def load(self, folder):
+    def load(self, folder, *, expected_kic=None):
         if self.lab.worker or self.check.worker or self.auto.worker:
             raise RuntimeError("Bitte zuerst die laufende Suche beenden.")
         QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
         try:
             data = load_folder(folder)
+            if expected_kic is not None and data.kic != expected_kic:
+                raise ValueError(f"Die Daten gehören nicht zu KIC {expected_kic}.")
             ppm = detrend(data)
         finally:
             QApplication.restoreOverrideCursor()
         self.data, self.folder, self.active = data, Path(folder), None
         self.enable(True)
+        self.check.pending.stop()
         self.lab.load(data, ppm, self.folder, BASE)
         self.auto.reset()
         self.check.cached.clear()
         self.check.key = None
         self.show_page(AUTO)
         quarters = np.unique(data.quarter)
-        self.info.setText(f"KIC {data.kic}    ·    {len(quarters)} Quartale    ·    "
-                          f"{number(len(data.time), 0)} Zeilen geladen")
+        name = EXAMPLES.get(data.kic)
+        self.info.setText((f"{name}   ·   " if name else "") + f"KIC {data.kic}   ·   "
+                          f"{len(quarters)} Quartal{'e' if len(quarters) != 1 else ''}   ·   "
+                          f"{number(len(data.time), 0)} Zeilen")
         self.info.setToolTip(str(folder))
         self.quarters.blockSignals(True)
         self.quarters.clear()
@@ -392,9 +415,23 @@ class Window(QMainWindow):
             self.group.removeItem(len(EVENTS)+1)
         self.group.setCurrentIndex(0 if data.kic == 11804437 else 2)
         self.group.blockSignals(False)
-        self.group.setEnabled(data.kic == 11804437)
+        for i in range(len(EVENTS)):
+            self.group.model().item(i).setEnabled(data.kic == 11804437)
+        pixels = np.isfinite(data.raw).any()
+        self.source.model().item(2).setEnabled(bool(pixels))
+        if self.source.currentIndex() == 2 and not pixels:
+            self.source.setCurrentIndex(0)
         self.markers()
         self.calculate()
+
+    def choose_star(self):
+        try:
+            dialog = Stars(self, BASE)
+        except OSError as exc:
+            QMessageBox.warning(self, "Sternauswahl nicht verfügbar", str(exc))
+            return
+        dialog.exec()
+        dialog.deleteLater()
 
     def choose(self):
         path = QFileDialog.getExistingDirectory(self, "Ordner mit *_llc.fits", str(self.folder or BASE))
@@ -426,7 +463,7 @@ class Window(QMainWindow):
         self.missing.setText("Keine Pixel für " + ", ".join(f"Q{q}" for q in missing))
         if self.units.currentIndex() == 2:
             c.name = "PDCSAP  ·  Trendbereinigt"
-            y = self.lab.ppm
+            y = self.lab.full_ppm
             c.set_series(self.data, y, moving_average(self.data.time, y, self.data.quarter, c.hours))
         else:
             c.set_series(self.data, *series(self.data, self.key, self.strict.isChecked(), c.relative, c.hours))
@@ -448,7 +485,7 @@ class Window(QMainWindow):
         i = self.group.currentIndex()
         if i <= len(EVENTS) and self.group.count() > len(EVENTS)+1:
             self.group.removeItem(len(EVENTS)+1)
-        if 0 <= i < len(EVENTS):
+        if 0 <= i < len(EVENTS) and self.data.kic == 11804437:
             _, c.duration, c.events = EVENTS[i]
         else:
             c.events = ()
@@ -542,9 +579,9 @@ class Window(QMainWindow):
         export(path, self.data, c.bounds, c.y, c.mean, self.key, self.strict.isChecked(),
                c.relative, c.hours, detrended=self.units.currentIndex() == 2)
 
-    def knowledge(self):
+    def knowledge(self, *, chapter=None):
         index = self.pages.currentIndex()
-        dialog = Wissen(self, kapitel=EINSTIEG if index == AUTO else index)
+        dialog = Wissen(self, kapitel=chapter if chapter is not None else (EINSTIEG if index == AUTO else index))
         dialog.exec()
         dialog.deleteLater()
 
@@ -559,6 +596,7 @@ class Window(QMainWindow):
 def create_app():
     QLocale.setDefault(QLocale("de_DE"))
     app = QApplication.instance() or QApplication(sys.argv[:1])
+    app.setApplicationName("KeplerLichtkurve")
     if app.platformName() == "offscreen" and "WINDIR" in os.environ:
         for face in ("segoeui", "seguisb", "segoeuib"):
             QFontDatabase.addApplicationFont(str(Path(os.environ["WINDIR"]) / "Fonts" / (face + ".ttf")))
@@ -689,6 +727,17 @@ def smoke(app, w, folder, output=None):
     if output:
         w.grab().save(str(output / "automatik-ergebnis.png"))
         w.write_csv(output / "automatik.csv")
+    if len(auto.report.rounds) != 3:
+        raise ValueError("Die weiteren Suchrunden fehlen.")
+    auto.round_choices[2].click()
+    app.processEvents()
+    if (lab.round_index != 2 or abs(lab.peak.period-447.29249) > .001
+            or w.check.calibration() is None or w.check.calibration().stats().n != 19
+            or w.check.calibration().stats().hits != 12 or "eines von 3" not in auto.shared.text()):
+        raise ValueError("Dritte Suchrunde oder zugehörige Kontrollen fehlen.")
+    if output:
+        w.grab().save(str(output / "runde3.png"))
+    auto.view.setCurrentIndex(1)
     auto.choices[6].click()
     auto.open_details.click()
     if w.pages.currentIndex() != 3 or lab.peak.rank != 66 or not w.check.local:
@@ -699,6 +748,25 @@ def smoke(app, w, folder, output=None):
     if output:
         learn.grab().save(str(output / "automatik-wissen.png"))
     learn.close()
+    library = Stars(w, BASE, BASE/"beispiele"/"offline-test")
+    library.show()
+    app.processEvents()
+    if output:
+        library.grab().save(str(output / "sterne.png"))
+    for kic in list(EXAMPLES)[1:]:
+        i = next(i for i, entry in enumerate(library.entries) if entry[0] == kic)
+        library.stars.selectRow(i)
+        library.open_button.click()
+        if w.data.kic != kic or w.lab.archive or w.auto.report or w.check.cached:
+            raise ValueError(f"Sternwechsel für KIC {kic} fehlgeschlagen.")
+    library.close()
+    for cap, file in ((MEHRSTUFIG, "suchrunden"), (STERN_LADEN, "stern-laden")):
+        learn = Wissen(w, kapitel=cap)
+        learn.show()
+        app.processEvents()
+        if output:
+            learn.grab().save(str(output / (file+".png")))
+        learn.close()
     w.close()
 
 

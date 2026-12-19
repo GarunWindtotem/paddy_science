@@ -219,6 +219,9 @@ class Labor(QWidget):
         self.pending.timeout.connect(self.recompute)
         self.catalog = False
         self.period = 0
+        self.round_index = 0
+        self.residual = None
+        self.first_report = None
 
     def make_search(self):
         widget, base = page()
@@ -245,6 +248,8 @@ class Labor(QWidget):
         self.method.addItems([ARCHIVE, BLS, BLS_REF])
         self.method.currentIndexChanged.connect(self.change_source)
         left.addWidget(self.method)
+        self.unmask = button(left, "Alle Messungen verwenden", self.restore_full)
+        self.unmask.hide()
         quick = row(left)
         self.go316 = button(quick, "316 Tage", lambda: self.shortcut(316.8551138751), 1)
         self.go449 = button(quick, "449 Tage", lambda: self.shortcut(449.0448021834), 1)
@@ -332,12 +337,16 @@ class Labor(QWidget):
         return widget
 
     def load(self, data, ppm, folder, base):
-        self.data, self.ppm = data, ppm
+        self.pending.stop()
+        self.first_report = None
+        self.full_data, self.full_ppm = self.data, self.ppm = data, ppm
+        self.residual = None
+        self.method.setItemText(1, BLS)
         self.archive = reference(folder, base) if data.kic == 11804437 else []
         self.results_dir = base / "lichtkurve" / "ergebnisse"
         self.reference_bls = saved_bls(self.results_dir / "bls.csv") if self.archive else []
         self.method.model().item(2).setEnabled(bool(self.reference_bls))
-        self.ready = data.time[bls_mask(data, ppm)]
+        self.full_ready = data.time[bls_mask(data, ppm)]
         self.bls = []
         self.low.setValue(.5)
         span = np.ptp(data.time[np.isfinite(ppm)]) if np.isfinite(ppm).any() else 0
@@ -351,7 +360,15 @@ class Labor(QWidget):
         self.change_source()
 
     def change_source(self):
+        self.pending.stop()
         original = self.method.currentIndex() == 0
+        residual = self.residual if self.method.currentIndex() == 1 else None
+        if residual:
+            self.round_index, self.data, self.ppm, self.ready = residual
+        else:
+            self.data, self.ppm, self.ready = self.full_data, self.full_ppm, self.full_ready
+            self.round_index = 0
+        self.unmask.setVisible(bool(residual))
         self.peaks = (self.archive, self.bls, self.reference_bls)[self.method.currentIndex()]
         bounds = (.5, 735.24) if original else self.search_bounds()
         self.message.setText("Die Grenzen gelten für eine neue BLS-Suche." if original else
@@ -359,7 +376,7 @@ class Labor(QWidget):
                               if self.peaks else "Für diese Daten ist eine neue Suche nötig."))
         for btn, t in ((self.go316,316.855), (self.go449,449.045)):
             near = min(self.peaks, key=lambda p: abs(p.period-t), default=None)
-            btn.setVisible(bool(self.archive))
+            btn.setVisible(bool(self.archive) and not residual)
             btn.setEnabled(near is not None and abs(near.period-t) < .25)
             btn.setToolTip("Nächster Treffer in der Liste, maximal 0,25 Tage Abstand")
         self.peak = None
@@ -368,7 +385,7 @@ class Labor(QWidget):
         self.on_zoom(*bounds)
         self.expand.setEnabled(bool(self.peaks))
         self.use_peak.setEnabled(bool(self.peaks))
-        self.use_catalog.setEnabled(bool(self.archive))
+        self.use_catalog.setEnabled(bool(self.archive) and not residual)
         if self.peaks:
             self.select(45 if original else 0)
         else:
@@ -402,6 +419,7 @@ class Labor(QWidget):
             return
         bounds = lo, min(hi, np.ptp(ready)/2)
         self.worker = Worker(self.data, self.ppm, bounds)
+        self.worker.residual = self.residual if self.round_index else None
         self.cancelled = False
         self.worker.progress.connect(self.progress.setValue)
         self.worker.finished.connect(self.finished)
@@ -409,7 +427,7 @@ class Labor(QWidget):
         self.progress.show()
         self.run_button.setText("Suche abbrechen")
         self.message.setText(f"BLS läuft mit {number(len(ready), 0)} Messwerten.")
-        for w in (self.low, self.high, self.method):
+        for w in (self.low, self.high, self.method, self.unmask):
             w.setEnabled(False)
         self.busy.emit(True)
         self.worker.start()
@@ -419,7 +437,7 @@ class Labor(QWidget):
         self.progress.hide()
         self.run_button.setEnabled(True)
         self.run_button.setText("BLS starten")
-        for w in (self.low, self.high, self.method):
+        for w in (self.low, self.high, self.method, self.unmask):
             w.setEnabled(True)
         self.busy.emit(False)
         if worker.error:
@@ -428,12 +446,17 @@ class Labor(QWidget):
             self.message.setText("Suche abgebrochen." if self.cancelled else
                                  "Kein neuer Treffer mit mindestens drei belegten Terminen.")
         else:
-            self.use_search(worker.result, worker.bounds)
+            self.use_search(worker.result, worker.bounds, residual=worker.residual)
         worker.deleteLater()
 
-    def use_search(self, peaks, bounds, index=0):
+    def restore_full(self):
+        self.use_search(self.first_report.peaks, self.first_report.bounds)
+
+    def use_search(self, peaks, bounds, index=0, *, residual=None):
         """Übernimm einen vollständigen Lauf aus der manuellen oder automatischen Suche."""
         self.bls, self.bls_bounds = peaks, bounds
+        self.residual = residual
+        self.method.setItemText(1, f"BLS · Runde {residual[0]+1} · Rest" if residual else BLS)
         self.method.model().item(1).setEnabled(True)
         self.method.blockSignals(True)
         self.method.setCurrentIndex(1)

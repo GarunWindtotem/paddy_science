@@ -11,7 +11,7 @@ from lichtkurve.globaltest import load_csv
 from lichtkurve.lokal import evaluate, leave_one_out, local_test
 from lichtkurve.wissen import (
     APERTURE, DEPTHS96, EINSTIEG, KAPITEL, KONTROLLEN96, PEAKS, PIXELS, POINTS96,
-    TERMINE96, WINDOWS96, Wissen,
+    MEHRSTUFIG, REIHENFOLGE, RUNDEN18, STERN_LADEN, TERMINE96, WINDOWS96, Wissen,
 )
 
 
@@ -107,12 +107,15 @@ class Kapitel(unittest.TestCase):
         w.resize(w.minimumSize())
         w.topics.button(EINSTIEG).click()
         self.assertFalse(w.back.isEnabled())
-        for index in (10, *range(10)):
+        self.assertCountEqual(REIHENFOLGE, range(len(KAPITEL)))
+        for index in REIHENFOLGE:
             _, question, _, alternative, blocks = KAPITEL[index]
             # Scrollfläche und umbrechende Texte passen sich nacheinander an.
             for _ in range(5):
                 self.app.processEvents()
             self.assertEqual(w.topics.checkedId(), index)
+            self.assertEqual(w.menu.horizontalScrollBar().maximum(), 0)
+            self.assertFalse(w.topics.checkedButton().visibleRegion().isEmpty())
             self.assertEqual(w.question.text(), question)
             self.assertEqual(w.image.accessibleDescription(), alternative)
             self.assertFalse(w.image.grab().isNull())
@@ -145,11 +148,52 @@ class Kapitel(unittest.TestCase):
         self.assertFalse(w.back.isEnabled())
         first = w.image.grab().toImage()
         w.next.click()
-        self.assertEqual(w.kapitel, 0)
+        self.assertEqual(w.kapitel, MEHRSTUFIG)
         self.assertNotEqual(first, w.image.grab().toImage())
         w.back.click()
         self.assertEqual(w.kapitel, 10)
         self.assertEqual(w.image.grab().toImage(), first)
+
+    def test_rounds_reveal_fainter_dips(self):
+        w = self.w
+        w.show_topic(MEHRSTUFIG)
+        self.assertTrue(w.demo.isVisible())
+        self.assertEqual(w.offsets.checkedId(), 0)
+        self.assertIn("Platz 627", w.blocks[0][2].text())
+        self.assertEqual([(name, round(period, 3)) for name, period, _, _ in RUNDEN18],
+                         [("c", 7.642), ("d", 14.859), ("b", 3.505)])
+        images = []
+        for i, caption in enumerate(("7,64 Tage", "15 Tage", "3,5 Tagen")):
+            w.offsets.button(i).click()
+            self.assertEqual(w.image.round_index, i)
+            self.assertIn(caption, w.effect.text())
+            picture = w.image.grab().toImage()
+            self.assertNotIn(picture, images)
+            images.append(picture)
+        w.next.click()
+        self.assertEqual(w.kapitel, STERN_LADEN)
+        self.assertFalse(w.demo.isVisible())
+        self.assertNotIn(w.image.grab().toImage(), images)
+        self.assertIn("8644288", w.blocks[0][2].text())
+        self.assertIn("KepID", w.blocks[1][2].text())
+        self.assertTrue(w.blocks[1][2].openExternalLinks())
+        w.next.click()
+        self.assertEqual(w.kapitel, 0)
+        self.assertFalse(w.blocks[1][2].openExternalLinks())
+        w.back.click()
+        w.back.click()
+        self.assertEqual(w.image.grab().toImage(), images[0])
+
+    def test_selected_topic_stays_visible_when_window_shrinks(self):
+        w = self.w
+        w.show_topic(9)
+        w.resize(780, 470)
+        for _ in range(5):
+            self.app.processEvents()
+        self.assertFalse(w.topics.checkedButton().visibleRegion().isEmpty())
+        self.assertEqual(w.count.text(), "Kapitel 10 von 10")
+        w.show_topic(EINSTIEG)
+        self.assertEqual(w.menu.verticalScrollBar().value(), 0)
 
     def test_signal_demo_and_navigation(self):
         w = Wissen(kapitel=3)

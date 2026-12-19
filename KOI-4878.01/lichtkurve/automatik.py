@@ -1,6 +1,6 @@
-"""Ein Suchlauf vom vollständigen BLS-Raster bis zu den erklärbaren Befunden."""
+"""Mehrere vollständige BLS-Suchen mit getrennten Messreihen und Vergleichen."""
 import csv
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -8,7 +8,9 @@ from lichtkurve.daten import Daten
 from lichtkurve.faltung import Fold
 from lichtkurve.globaltest import SEED, Calibration, Rate, calibrate, saved_calibration
 from lichtkurve.lokal import LocalResult, evaluate, leave_one_out, local_test
-from lichtkurve.suche import Peak, bls_mask, search
+from lichtkurve.stufen import (DEFAULT_ROUNDS, MAX_ROUNDS, PADDING_H, comparison,
+                              remaining, search_input)
+from lichtkurve.suche import Peak, search
 
 TOP = 5
 NEW_CONTROLS = 19
@@ -22,7 +24,7 @@ class Finding:
     folded: Fold
     dimmer: int
     without_deepest: float
-    rate: Rate
+    rate: Rate | None
     local: LocalResult | None
     local_note: str
     comparison: bool
@@ -35,7 +37,7 @@ class Finding:
 
     @property
     def follow_up(self):
-        return self.repeatable and self.rate.fap <= FOLLOW_UP
+        return self.repeatable and self.rate is not None and self.rate.fap <= FOLLOW_UP
 
     @property
     def conclusion(self):
@@ -43,6 +45,8 @@ class Finding:
             return "Zu wenige Messungen"
         if not self.repeatable:
             return "Einbrüche zu uneinheitlich"
+        if self.rate is None:
+            return "Wiederkehrender Einbruch · Zufall noch ungeprüft"
         if self.follow_up:
             return "Weitere Beobachtungen sinnvoll"
         if self.rate.low <= FOLLOW_UP:
@@ -56,9 +60,16 @@ class Report:
     measurements: int
     peaks: list[Peak]
     findings: list[Finding]
+    data: Daten
+    ppm: np.ndarray
     controls: Calibration | None = None
     saved: bool = False
     empty_reason: str = ""
+    later: list["Report"] = field(default_factory=list)
+
+    @property
+    def rounds(self):
+        return [self, *self.later]
 
     @property
     def preferred(self):
@@ -92,48 +103,13 @@ def _samples(data, finding):
     return inside
 
 
-def run(data: Daten, ppm, verified_dir=None, *, progress=lambda pct: None,
-        cancelled=lambda: False, stage=lambda text: None) -> Report | None:
-    """Suche neu rechnen. verified_dir nur bei vollständig geprüften Originaldateien setzen."""
-    progress(0)
-    if cancelled():
-        return None
-    t = data.time[bls_mask(data, ppm)]
-    span = float(np.ptp(t)) if len(t) else 0.
-    bounds = (.5, min(735., span/2))
-    if len(t) < 9 or span <= 1:
-        progress(100)
-        return Report(bounds, len(t), [], [], empty_reason=(
-            "Nach der Prüfung der Messqualität bleibt zu wenig Beobachtungszeit. "
-            "Mit weiteren Quartalen lässt sich länger nach Wiederholungen suchen."))
-    stage("Ich suche nach regelmäßig wiederkehrenden Lichtverlusten.")
-    limit = 76 if verified_dir is not None else 5
-    peaks = search(data, ppm, *bounds, lambda p: progress(int(p*limit/100)), cancelled)
-    if cancelled():
-        return None
-    if not peaks:
-        progress(100)
-        return Report(bounds, len(t), [], [], empty_reason=(
-            "Die Suche fand kein Muster mit mindestens drei ausreichend beobachteten Terminen. "
-            "Kleine Einbrüche können in den Schwankungen verborgen bleiben."))
-
-    controls = saved_calibration(verified_dir, peaks[0], bounds, span, "rotate")
-    saved = controls is not None
-    if not saved:
-        stage(f"Ich wiederhole die ganze Suche auf {NEW_CONTROLS} verschobenen Messreihen. "
-              "Das kann einige Minuten dauern.")
-        controls = calibrate(data, ppm, *bounds, NEW_CONTROLS, SEED,
-                             lambda p: progress(limit+int(p*(88-limit)/100)), cancelled,
-                             original=peaks[0])
-    if cancelled() or controls is None:
-        return None
-    progress(88)
-    chosen = selection(peaks, verified_dir is not None)
+def _inspect(report, chosen, progress, cancelled, stage):
+    data, controls = report.data, report.controls
     findings = []
     for i, (peak, comparison) in enumerate(chosen):
         if cancelled():
             return None
-        stage(f"Ich prüfe die einzelnen Termine und den Zufallsvergleich für Muster {i+1} von {len(chosen)}.")
+        stage(f"Ich prüfe die einzelnen Termine für Muster {i+1} von {len(chosen)}.")
         args = (data, peak.period, peak.epoch, peak.hours, peak.hours, 0.)
         folded = evaluate(*args)
         dimmer = sum(e.good and e.depth > 0 for e in folded.events)
@@ -146,17 +122,75 @@ def run(data: Daten, ppm, verified_dir=None, *, progress=lambda pct: None,
             local, note = None, str(exc)
         if cancelled():
             return None
-        findings.append(Finding(peak, folded, dimmer, rest, controls.stats(peak.score),
+        findings.append(Finding(peak, folded, dimmer, rest, controls.stats(peak.score) if controls else None,
                                 local, note, comparison))
         progress(88 + int(11*(i+1)/len(chosen)))
     samples = [_samples(data, f) for f in findings]
     for i, f in enumerate(findings):
         f.shared = tuple(other.peak for j, other in enumerate(findings)
                          if i != j and not samples[i].isdisjoint(samples[j]))
-    if cancelled():
-        return None
+    report.findings = findings
+
+
+def run(data: Daten, ppm, verified_dir=None, *, rounds=DEFAULT_ROUNDS, presets=None,
+        progress=lambda pct: None, cancelled=lambda: False, stage=lambda text: None) -> Report | None:
+    """Ein Abbruch verwirft alle neuen Runden. Vergleiche steuern nie die Maskierung."""
+    if type(rounds) is not int or not 1 <= rounds <= MAX_ROUNDS:
+        raise ValueError(f"Bitte 1 bis {MAX_ROUNDS} Suchrunden wählen.")
+    progress(0)
+    first = None
+    for step in range(1, rounds+1):
+        if cancelled():
+            return None
+
+        def update(pct):
+            progress(((step-1)*100 + pct)//rounds)
+
+        def explain(text):
+            stage(f"Runde {step} von {rounds}  ·  {text}")
+
+        count, span, bounds = search_input(data, ppm)
+        current = Report(bounds, count, [], [], data, ppm)
+        if first is None:
+            first = current
+        if count < 9 or span <= 1:
+            first.empty_reason = "Nach der Prüfung der Messqualität bleibt zu wenig Beobachtungszeit."
+            break
+        explain("Ich suche nach regelmäßigen Einbrüchen." if step == 1 else
+                "Frühere Einbrüche sind ausgeblendet. Ich durchsuche die übrigen Messungen.")
+        limit = 76 if step > 1 or verified_dir else 12
+        peaks = search(data, ppm, *bounds, lambda p: update(p*limit//100), cancelled)
+        if cancelled():
+            return None
+        if not peaks:
+            first.empty_reason = "Die Suche fand kein Muster mit mindestens drei ausreichend beobachteten Terminen."
+            break
+        current.peaks = peaks
+        controls = (saved_calibration(verified_dir, peaks[0], bounds, span, "rotate")
+                    if step == 1 else None)
+        if controls is None:
+            controls = comparison(presets, data, ppm, bounds, peaks[0], step)
+        current.saved = controls is not None
+        if step == 1 and controls is None:
+            explain(f"Ich wiederhole die Suche auf {NEW_CONTROLS} verschobenen Messreihen. "
+                    "Das kann einige Minuten dauern.")
+            controls = calibrate(data, ppm, *bounds, NEW_CONTROLS, SEED,
+                                 lambda p: update(limit+p*(88-limit)//100), cancelled,
+                                 original=peaks[0])
+        if cancelled() or (step == 1 and controls is None):
+            return None
+        current.controls = controls
+        update(88)
+        chosen = selection(peaks, verified_dir is not None) if step == 1 else [(peaks[0], False)]
+        _inspect(current, chosen, update, cancelled, explain)
+        if cancelled():
+            return None
+        if step > 1:
+            first.later.append(current)
+        if step < rounds:
+            data, ppm = remaining(data, ppm, peaks[0])
     progress(100)
-    return Report(bounds, len(t), peaks, findings, controls, saved)
+    return first
 
 
 def write_csv(path, report, kic):
@@ -171,14 +205,22 @@ def write_csv(path, report, kic):
                "Gemeinsame_Messwerte_mit_Rang", "Kontrollen", "Mindestens_so_stark",
                "Fehlalarmrate_plus_eins", "Einschaetzung", "Suchbereich_von_d", "bis_d",
                "Messwerte", "Verfahren", "Startwert", "Kontrollen_gespeichert",
-               "Lokale_Ziehungen", "Lokal_fest", "Lokal_nach_Breitenwahl", "Lokal_Hinweis"])
-        for f in report.findings:
-            p, r, local = f.peak, f.rate, f.local
-            write([kic, "Vergleich" if f.comparison else "Suche", p.rank,
-                   *map(value, (p.period, p.epoch, p.hours, p.score)), len(f.folded.events),
-                   f.folded.n, f.dimmer, value(f.folded.depth), value(f.without_deepest),
-                   " / ".join(str(q.rank) for q in f.shared), r.n, r.hits, value(r.fap),
-                   f.conclusion, *map(value, report.bounds), report.measurements,
-                   report.controls.method, report.controls.seed, "ja" if report.saved else "nein",
-                   local.runs if local else "", local.hits if local else "",
-                   local.best_hits if local else "", f.local_note])
+               "Lokale_Ziehungen", "Lokal_fest", "Lokal_nach_Breitenwahl", "Lokal_Hinweis",
+               "Suchrunde", "Ausgeblendet_Perioden_d", "Ausgeblendet_Halbfenster_h", "Vergleichsbasis"])
+        for i, current in enumerate(report.rounds):
+            previous = [s.peaks[0] for s in report.rounds[:i]]
+            controls = current.controls
+            for f in current.findings:
+                p, r, local = f.peak, f.rate, f.local
+                write([kic, "Vergleich" if f.comparison else "Suche", p.rank,
+                       *map(value, (p.period, p.epoch, p.hours, p.score)), len(f.folded.events),
+                       f.folded.n, f.dimmer, value(f.folded.depth), value(f.without_deepest),
+                       " / ".join(str(q.rank) for q in f.shared),
+                       r.n if r else "", r.hits if r else "", value(r.fap) if r else "",
+                       f.conclusion, *map(value, current.bounds), current.measurements,
+                       controls.method if controls else "", controls.seed if controls else "",
+                       "ja" if current.saved else "nein", local.runs if local else "",
+                       local.hits if local else "", local.best_hits if local else "", f.local_note,
+                       i+1, " / ".join(value(q.period) for q in previous),
+                       " / ".join(value(q.hours/2+PADDING_H) for q in previous),
+                       ("Restreihe mit festen Lücken" if i else "Gesamte Reihe") if r else "ungeprüft"])

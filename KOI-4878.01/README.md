@@ -4,7 +4,7 @@
 
 Weiter zur [Blindsuche über alle Messdaten](blind/README.md). Sie untersucht, ob ein eigener Suchalgorithmus die drei Termine ohne Katalogvorgabe wiederfindet und welche weiteren Perioden auffallen.
 
-**Selbst nachsehen** · Öffne das [Lichtkurvenprogramm für Windows](lichtkurve/README.md) und klicke auf **Suche starten**. Die automatische Suche prüft die fünf stärksten Muster und zeigt für jedes, wie oft der Stern tatsächlich dunkler war und wie häufig ähnliche Treffer in Kontrollsuchen vorkommen. In den Detailansichten kannst du alle 15 Quartale betrachten, im Periodendiagramm eine Spitze anklicken und die zugehörigen Lichtkurven übereinanderlegen. Der [Fenstervergleich](lichtkurve/fenster.md) zeigt den Effekt der Glättung an echten Messungen.
+**Selbst nachsehen** · Öffne das [Lichtkurvenprogramm für Windows](lichtkurve/README.md) und klicke auf **Suche starten**. Die [mehrstufige Suche](lichtkurve/suchrunden.md) blendet nach jeder Runde die stärkste Serie von Einbrüchen aus. Unter **Erster Lauf** bleiben die fünf ursprünglichen Vorschläge und beide Vergleichsperioden erhalten. Über **Stern laden** kannst du Kepler-18, Kepler-10 und Kepler-90 ausprobieren oder weitere Kepler-Lichtkurven herunterladen. Der [Fenstervergleich](lichtkurve/fenster.md) zeigt den Effekt der Glättung an echten Messungen.
 
 Die **Signalprüfung** vergleicht eine gewählte Verdunkelung mit anderen Messfenstern und mit den stärksten Treffern ganzer Kontrollsuchen. Beim [96-Tage-Treffer](lichtkurve/signal96.md) zeigen acht von zehn Terminen einen Lichtverlust. In 62 von 99 Kontrollreihen mit verschobenen Messabschnitten findet die vollständige Suche eine mindestens so hohe Spitze.
 

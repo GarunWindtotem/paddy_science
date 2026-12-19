@@ -91,6 +91,8 @@ class Einstieg(unittest.TestCase):
         self.assertEqual(w.pages.currentIndex(), AUTO)
         self.assertFalse(w.csv.isEnabled())
         self.assertTrue(a.start.isEnabled())
+        self.assertEqual(a.rounds.value(), 3)
+        a.rounds.setValue(1)
         # Die BLS-Rechnung selbst läuft ungepatcht im EXE-Selbsttest und im Injektionstest.
         with patch("lichtkurve.automatik.search", return_value=w.lab.reference_bls) as search:
             a.start.click()

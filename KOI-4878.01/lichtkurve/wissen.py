@@ -1,5 +1,5 @@
 """Bebilderte, offline nutzbare Einführung in die Kepler-Ansichten."""
-from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPolygonF, QRadialGradient
 from PySide6.QtWidgets import (
     QButtonGroup, QDialog, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea,
@@ -44,7 +44,7 @@ KAPITEL = (
             ("Ein Klick verbindet die Ansichten",
              "Klicke in der Periodensuche auf einen Peak. Darunter siehst du die zugehörigen "
              "Messungen übereinander. <b>Großansicht</b> öffnet die Phasenfaltung. "
-             "Mit <b>316 Tage</b> und <b>449 Tage</b> findest du die "
+             "Bei KIC 11804437 findest du mit <b>316 Tage</b> und <b>449 Tage</b> die "
              "beiden schon untersuchten Beispiele. Ein hoher Suchwert sagt weder, wie groß "
              "ein Planet wäre, noch wie wahrscheinlich seine Existenz ist."),
             ("Wie entstand die erste Trefferliste?",
@@ -113,7 +113,7 @@ KAPITEL = (
              "Dort siehst du die einzelnen Messpunkte im zeitlichen Verlauf. Die Wahl der "
              "Messreihe dort ändert die Phasenfaltung nicht."),
             ("Warum kann sich die Zahl der Termine ändern?",
-             "Die Faltung prüft pro Termin erneut <b>alle unmarkierten PDCSAP-Werte</b>, auch "
+             "Die Faltung prüft pro Termin erneut <b>die verfügbaren unmarkierten PDCSAP-Werte</b>, auch "
              "solche ohne 72-Stunden-Trend. Die frühere Blindsuche rundete die Mitten auf "
              "ein Zeitraster. Die Faltung verwendet die berechneten Mitten direkt. Schon eine "
              "kleine Verschiebung kann entscheiden, ob ein Fenster genügend Messungen enthält."),
@@ -135,7 +135,7 @@ KAPITEL = (
              "ist eine Zeichenhilfe. Probiere in der Phasenfaltung feinere Zeitabschnitte aus. "
              "Die Tiefe berechnen wir direkt aus den Einzelmessungen."),
             ("Was verändern Dauer und Mitte?",
-             "Klicke in der Signalprüfung auf <b>96 Tage prüfen</b>. Mit der <b>Dauer</b> "
+             "Klicke bei KIC 11804437 in der Signalprüfung auf <b>96 Tage prüfen</b>. Mit der <b>Dauer</b> "
              "machst du das Fenster breiter oder schmaler. Stelle <b>Mitte verschieben</b> "
              "auf +1 h. Jetzt beginnt das Fenster an jedem Termin eine Stunde später. "
              "Der Versatz je Umlauf in der Phasenfaltung summiert sich dagegen von einem "
@@ -290,7 +290,7 @@ KAPITEL = (
              "Der Einbruch macht nur ein Drittel des Fensters aus. Wenn du das Fenster zu kurz "
              "wählst, wirken einzelne Zufallsschwankungen stärker."),
             ("Probiere es an Q7 aus",
-             "Wähle in der Lichtkurve <b>PDCSAP</b>, <b>Relativ zum Quartal</b> und nur "
+             "Wähle für KIC 11804437 in der Lichtkurve <b>PDCSAP</b>, <b>Relativ zum Quartal</b> und nur "
              "unmarkierte Werte. Springe bei "
              "<b>316,855 Tagen</b> zu <b>Q7</b>. Im lokalen Vergleich bleiben von −124,9 ppm "
              "bei 8 Stunden nur −36,8 ppm bei 48 Stunden übrig. Zoomen ändert das Mittel nicht."),
@@ -318,7 +318,8 @@ KAPITEL = (
              "des geschätzten Hintergrunds. Vergleiche beide, um den Einfluss der Korrektur zu sehen."),
             ("Rohdaten und Hintergrund",
              "<b>RAW_CNTS</b> summiert die unkalibrierten Zählwerte pro Aufnahme. Darin stecken "
-             "auch Kameraeffekte und Hintergrund. <b>SAP_BKG</b> zeigt den geschätzten Hintergrund. "
+             "auch Kameraeffekte und Hintergrund. Dafür brauchst du zusätzliche Pixeldateien. "
+             "Das Beispiel KIC 11804437 enthält sie. <b>SAP_BKG</b> zeigt den geschätzten Hintergrund. "
              "Wie SAP und PDCSAP wird er in Elektronen pro Sekunde (e⁻/s) angegeben."),
             ("Was bedeuten Zeit und Qualitätsflag?",
              "Hier dauert ein Messtakt rund 29,42 Minuten. <b>BKJD</b> zählt Tage seit dem "
@@ -359,13 +360,17 @@ KAPITEL = (
     ),
     (
         "Automatische Suche", "Wird der Stern regelmäßig dunkler?",
-        "Klicke auf <b>Suche starten</b>. Das Programm probiert viele Zeitabstände aus "
-        "und prüft die fünf stärksten Treffer. Beim Stern KIC 11804437 liegt ein Abstand "
-        "von <b>rund 96 Tagen</b> auf Platz eins. Für einen Planetennachweis reicht das noch nicht.",
+        "Klicke auf <b>Suche starten</b>. Das Programm sucht wiederkehrende Einbrüche. "
+        "Nach jeder Runde lässt es die stärkste Serie von Einbrüchen beim Weitersuchen aus. "
+        "Beim Beispielstern KIC 11804437 fällt zuerst ein Abstand von <b>rund 96 Tagen</b> auf.",
         "Bei rund 96 Tagen Abstand gibt es 15 erwartete Termine. Der Stern ist achtmal "
         "dunkler und zweimal heller. Fünf Termine bleiben offen. In 62 von 99 Kontrollsuchen "
         "findet sich irgendwo ein mindestens ebenso starkes Muster.",
         (
+            ("Wo fange ich an?",
+             "Unter <b>Suchrunden</b> siehst du den stärksten Treffer jeder Runde. "
+             "Unter <b>Erster Lauf</b> kannst du die fünf besten Vorschläge aus der ursprünglichen "
+             "Messreihe vergleichen. Mehrere Vorschläge können dieselben Einbrüche beschreiben."),
             ("Was spricht für das Muster?",
              "Von 15 erwarteten Terminen bleiben fünf offen, weil Messwerte fehlen. "
              "An <b>acht der zehn übrigen Termine</b> ist der Stern dunkler als davor und "
@@ -381,16 +386,101 @@ KAPITEL = (
              "Wie wahrscheinlich ein Planet ist, lässt sich daraus nicht ablesen."),
             ("Was kann ich mir als Nächstes ansehen?",
              "Wähle einen Treffer und klicke <b>Messungen ansehen</b>. Dort kannst du "
-             "die einzelnen Einbrüche vergleichen. <b>Alle Treffer</b> öffnet die "
-             "Periodensuche. Für diesen Stern siehst du die bereits untersuchten Abstände "
-             "von etwa 316,9 und 449 Tagen separat zum Vergleich."),
+             "die einzelnen Einbrüche vergleichen. Für KIC 11804437 findest du unter "
+             "<b>Erster Lauf</b> auch die bereits untersuchten Abstände von etwa 316,9 und "
+             "449 Tagen. Im Kapitel <b>Mehrstufige Suche</b> kannst du die Runden selbst ausprobieren."),
+        ),
+    ),
+    (
+        "Mehrstufige Suche", "Wie finden wir einen schwächeren Einbruch?",
+        "Kepler-18 hat drei bekannte Planeten. Wähle eine Runde. <b>Blau</b> zeigt das "
+        "stärkste Muster. Goldene Lücken zeigen, was die Suche schon ausgeblendet hat.",
+        "Skizze mit den gefundenen Abständen bei Kepler-18. Zuerst fällt c auf, nach dem "
+        "Ausblenden d und zuletzt b. Die ursprünglichen Messzeiten bleiben erhalten.",
+        (
+            ("Warum hilft das Ausblenden?",
+             "Im ersten Lauf steht der schwache Einbruch von Kepler-18 b auf <b>Platz 627</b>. "
+             "Viele Vorschläge passen zu den tiefen Tälern von c und d. Sobald wir beide "
+             "Serien weglassen, steht b in <b>Runde 3 auf Platz 1</b>. Erst nach der Suche "
+             "haben wir die gefundenen Zeiten mit dem Katalog verglichen."),
+            ("Welche Messungen lassen wir weg?",
+             "Bei c ist das Suchfenster drei Stunden breit. Wir nehmen die anderthalb Stunden "
+             "vor und nach jeder berechneten Mitte und geben auf beiden Seiten noch 30 Minuten "
+             "hinzu. So lassen wir jeweils <b>vier Stunden</b> aus. Die Uhr läuft weiter. "
+             "Die Lücken bleiben leer und alle Originaldateien bleiben erhalten. "
+             "Entsteht eine Lücke über sechs Stunden, hält die Periodensuche zusätzlich "
+             "auf jeder Seite 36 Stunden Abstand."),
+            ("Wieso könnte ein Planet drei Treffer erzeugen?",
+             "Angenommen, alle <b>8 Tage</b> wird der Stern dunkler. Suchen wir alle <b>4 Tage</b>, "
+             "treffen wir bei jedem zweiten Versuch ein Tal. Suchen wir alle <b>16 Tage</b>, "
+             "erwischen wir jedes zweite Tal. So kann dieselbe Reihe mehrfach in der Liste stehen."),
+            ("Sind drei Runden auch drei Planeten?",
+             "Die Suche liefert pro Runde einen Hinweis. Auch Zufall oder Kamerastörungen "
+             "können vorn liegen. Fallen zwei Durchgänge zeitlich zusammen, kann das Ausblenden "
+             "auch einen Teil des zweiten Signals entfernen. Deshalb lohnt sich der Blick auf "
+             "die einzelnen Termine und die Liste <b>Erster Lauf</b>."),
+            ("Was prüft der Zufallsvergleich?",
+             "Ab Runde 2 vergleichen wir nur die verbliebenen Messungen. Die ausgeblendeten "
+             "Zeiten bleiben bei jeder Kontrolle dieselben. So prüfen wir, wie oft in diesen "
+             "Daten zufällig ein ähnlich starkes Muster auftaucht. Wie oft der ganze Ablauf "
+             "einschließlich der Auswahl früherer Treffer in die Irre führt, bleibt offen."),
+            ("Wo finde ich die Kontrollen?",
+             "Die Suche prüft den ersten Lauf automatisch. Zu den vier Beispielen gibt es "
+             "für Runde 2 und 3 jeweils 19 vorberechnete Kontrollen. Sie gelten nur bei "
+             "passenden Daten und Suchergebnissen. Fehlt bei einem späteren Treffer ein "
+             "Vergleich, kannst du ihn in der <b>Signalprüfung</b> starten."),
+            ("Wie viele Runden soll ich wählen?",
+             "Beginne mit den voreingestellten <b>drei Suchrunden</b>. Du kannst vor dem Start "
+             "eine bis fünf Runden wählen. Jede weitere Runde nutzt weniger Messungen. "
+             "Bei zu wenigen brauchbaren Daten kann die Suche früher enden."),
+        ),
+    ),
+    (
+        "Stern laden", "Wie untersuche ich einen anderen Stern?",
+        "Wähle <b>Stern laden</b>. Für den ersten Versuch markierst du <b>Kepler-18</b> "
+        "und klickst auf <b>Öffnen</b>. Dann genügt <b>Suche starten</b>. Die mitgelieferten "
+        "Beispiele funktionieren auch ohne Internet.",
+        "Für weitere Kepler-Sterne die KIC-Nummer eingeben, die Lichtkurven vom MAST-Archiv "
+        "herunterladen und die Suche starten. Kepler-18 hat die Nummer 8644288.",
+        (
+            ("Welche Nummer brauche ich?",
+             "Die <b>KIC-Nummer</b> ist die Kennnummer des Sterns im Kepler-Katalog. "
+             "Für Kepler-18 b, c und d genügt dieselbe Zahl <b>8644288</b>. Alle drei "
+             "Planeten können Spuren im Licht dieses einen Sterns hinterlassen."),
+            ("Wie finde ich die Nummer für einen neuen Stern?",
+             "Suche den Namen des Sterns im "
+             '<a href="https://exoplanetarchive.ipac.caltech.edu/">NASA Exoplanet Archive</a>. '
+             "Öffne seine Übersicht und suche dort mit <b>Strg+F</b> nach <b>KepID</b>. "
+             "Du findest die Nummer im Abschnitt „Kepler Object of Interest“. "
+             'Probiere es auf der <a href="https://exoplanetarchive.ipac.caltech.edu/overview/Kepler-18">'
+             'Übersicht von Kepler-18</a> aus.'),
+            ("Wie kommen die Daten ins Programm?",
+             "Gib unter <b>Stern laden</b> nur die Ziffern ein und wähle <b>Herunterladen</b>. "
+             "Das Programm holt die verfügbaren Lichtkurven aus dem Wissenschaftsarchiv MAST "
+             "und öffnet sie. Prüfe oben die KIC-Nummer und klicke auf <b>Suche starten</b>. "
+             "Beim nächsten Mal kannst du den gespeicherten Stern direkt öffnen."),
+            ("Was lässt sich laden?",
+             "Das Programm verarbeitet Lichtkurven der ersten Kepler-Mission mit einem Messwert "
+             "etwa alle 30 Minuten. Im Archiv heißt das <b>Long Cadence</b>. Für manche "
+             "Sterne fehlen einzelne Quartale oder die ganze Messreihe. Für K2, TESS und "
+             "JWST ist dieser Import nicht vorgesehen."),
+            ("Ich habe schon FITS-Dateien",
+             "Über <b>FITS-Ordner öffnen</b> wählst du den Ordner mit den Dateien eines "
+             "einzelnen Sterns. Die Namen der Lichtkurven enden auf <b>_llc.fits</b>. "
+             "Nutze pro Quartal nur eine Datei. Für die Suche reichen die Lichtkurven. "
+             "Zusätzliche Pixeldateien mit der Endung <b>_lpd-targ.fits.gz</b> ermöglichen "
+             "auch die Anzeige der Rohzählwerte."),
+            ("Wie kehre ich zum Ausgangspunkt zurück?",
+             "Wähle unter <b>Stern laden</b> wieder <b>KOI-4878.01</b>. "
+             "Dieser Stern hat die KIC-Nummer <b>11804437</b>. Die Beispiele mit 96, 316 "
+             "und 449 Tagen in den anderen Kapiteln gehören zu diesem Stern."),
         ),
     ),
 )
 
 # Die vier Analyseansichten verweisen direkt auf die Kapitel 0 bis 3.
-EINSTIEG = len(KAPITEL) - 1
-REIHENFOLGE = (EINSTIEG, *range(EINSTIEG))
+EINSTIEG, MEHRSTUFIG, STERN_LADEN = 10, 11, 12
+REIHENFOLGE = (EINSTIEG, MEHRSTUFIG, STERN_LADEN, *range(EINSTIEG))
 
 INK = "#133756"
 BLUE = "#155ea9"
@@ -410,6 +500,12 @@ WINDOWS96 = ((8, 27.7), (12, 39.3), (16, 33.6))
 # den Helligkeitsverlauf in zeitlicher Reihenfolge. 0 bedeutet hier offen.
 TERMINE96 = (0, 0, -1, -1, 1, -1, 0, 1, -1, -1, 0, -1, -1, -1, 0)
 KONTROLLEN96 = (62, 99)
+
+# Kepler-18. Je Runde Planet, Abstand in Tagen, erste berechnete Mitte im
+# Ausschnitt ab BKJD 246 und rein schematische Tiefe in Bildpunkten.
+RUNDEN18 = (("c", 7.641669, 250.025709, 41),
+            ("d", 14.858504, 247.043715, 52),
+            ("b", 3.504579, 249.194675, 13))
 
 # Aus blind/ergebnisse/treffer.csv, auf drei Nachkommastellen gerundet.
 PEAKS = ((2, 133.405, 6.717), (17, 196.899, 5.941), (14, 316.855, 6.040),
@@ -665,6 +761,69 @@ def _automatisch(p, w):
     _text(p, (split+w-16)/2, 167, f"{total-strong} schwächer", QUIET, True)
 
 
+def _runden(p, w, choice):
+    """Gleicher Zeitausschnitt für alle drei Runden, mit echten Perioden."""
+    planet, period, _, _ = RUNDEN18[choice]
+    days = f"{period:.3f}".replace(".", ",")
+    _text(p, w/2, 20, f"Kepler-18 {planet}  ·  alle {days} Tage", BLUE, True, 16)
+    step = (w-44)/23
+    axis = 64
+    dips = []
+    for i, (_, distance, center, depth) in enumerate(RUNDEN18):
+        while center < 269:
+            dips.append((22 + (center-246)*step, i, depth))
+            center += distance
+
+    start = 22
+    for x, i, depth in sorted(dips):
+        _line(p, [(start, axis), (x-5, axis)], QUIET, 1.6)
+        if i < choice:
+            p.fillRect(QRectF(x-5, axis-9, 10, 70), QColor(SAND))
+            _line(p, [(x-3, axis+10), (x+3, axis+16)], GOLD, 1.5)
+            _line(p, [(x-3, axis+16), (x+3, axis+10)], GOLD, 1.5)
+        else:
+            color = BLUE if i == choice else "#71869c"
+            if i == choice:
+                _disk(p, x, axis-12, 3.5, QColor(BLUE))
+            _line(p, [(x-5, axis), (x-2, axis+depth), (x+2, axis+depth), (x+5, axis)],
+                  color, 3 if i == choice else 1.7)
+        start = x+5
+    _line(p, [(start, axis), (w-22, axis)], QUIET, 1.6)
+    _line(p, [(22, 130), (w-22, 130)], GRID, 1)
+    for day in (0, 5, 10, 15, 20):
+        x = 22 + day*step
+        _line(p, [(x, 130), (x, 134)], QUIET, 1)
+        _text(p, x, 146, f"Tag {day}", QUIET, size=12)
+    _text(p, w/2, 172, "Skizze  ·  Berechnete Zeitabstände, Tiefen und Breiten vereinfacht",
+          QUIET, size=12)
+
+
+def _stern_laden(p, w):
+    """Ein Stern, alle verfügbaren Quartale und die gemeinsame Suche."""
+    _text(p, w/2, 20, "Weitere Sterne aus dem Kepler-Archiv", INK, True, 15)
+    a, b, c = w/6, w/2, 5*w/6
+    for x, label, detail in ((a, "1   KIC eingeben", "z. B. 8644288"),
+                             (b, "2   Herunterladen", "MAST-Archiv"),
+                             (c, "3   Suche starten", "Alle Quartale")):
+        _disk(p, x, 79, 37, QColor("#ffffff"))
+        _text(p, x, 137, label, BLUE, True)
+        _text(p, x, 158, detail, QUIET)
+    for x in (w/3, 2*w/3):
+        _line(p, [(x-13, 79), (x+13, 79)], QUIET)
+        _line(p, [(x+7, 73), (x+13, 79), (x+7, 85)], QUIET)
+
+    glow = QRadialGradient(QPointF(a-4, 76), 30)
+    glow.setColorAt(0, QColor("#fff2b0"))
+    glow.setColorAt(1, QColor("#efa52f"))
+    _disk(p, a, 79, 24, glow)
+    _disk(p, a+9, 85, 6, QColor(INK))
+    _line(p, [(b, 58), (b, 88)], BLUE, 3)
+    _line(p, [(b-10, 78), (b, 88), (b+10, 78)], BLUE, 3)
+    _line(p, [(b-20, 86), (b-20, 98), (b+20, 98), (b+20, 86)], QUIET, 2.5)
+    _line(p, [(c-26, 71), (c-18, 71), (c-15, 88), (c-11, 88), (c-8, 71),
+              (c+8, 71), (c+11, 88), (c+15, 88), (c+18, 71), (c+26, 71)], BLUE, 2.5)
+
+
 class Grafik(QWidget):
     def __init__(self):
         super().__init__()
@@ -672,6 +831,7 @@ class Grafik(QWidget):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.kapitel = self.shift = 0
         self.duration = 12
+        self.round_index = 0
 
     def paintEvent(self, event):
         with QPainter(self) as p:
@@ -683,6 +843,10 @@ class Grafik(QWidget):
                 _fold(p, self.width(), self.shift)
             elif self.kapitel == 3:
                 _window(p, self.width(), self.duration)
+            elif self.kapitel == MEHRSTUFIG:
+                _runden(p, self.width(), self.round_index)
+            elif self.kapitel == STERN_LADEN:
+                _stern_laden(p, self.width())
             else:
                 (_transit, _periods, None, None, _events, _draws, _maxima,
                  _average, _pixels, _gaps, _automatisch)[self.kapitel](p, self.width())
@@ -722,26 +886,37 @@ class Wissen(QDialog):
             QPushButton#topic:checked { font-weight: 600; }
             QLabel#question { font-size: 21px; font-weight: 600; color: #0e3459; }
             QLabel#key { font-size: 15px; font-weight: 600; color: #184775; }
-            QScrollArea#lesson, QWidget#article { background: white; border: 0px; }
+            QScrollArea#lesson, QWidget#article, QScrollArea#topics, QWidget#chapters {
+                background: white; border: 0px;
+            }
         """)
         layout = QHBoxLayout(self)
         layout.setContentsMargins(15, 15, 15, 15)
         layout.setSpacing(14)
 
         nav = QFrame(objectName="panel")
-        nav.setFixedWidth(202)
+        nav.setFixedWidth(212)
         layout.addWidget(nav)
         side = QVBoxLayout(nav)
-        side.setContentsMargins(13, 10, 13, 10)
+        side.setContentsMargins(10, 10, 10, 10)
         side.setSpacing(3)
         _label(side, "Kepler  ·  Wissen", "headline")
+        self.menu = QScrollArea(objectName="topics")
+        self.menu.setWidgetResizable(True)
+        self.menu.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        side.addWidget(self.menu, 1)
+        chapters = QWidget(objectName="chapters")
+        self.menu.setWidget(chapters)
+        links = QVBoxLayout(chapters)
+        links.setContentsMargins(0, 0, 2, 0)
+        links.setSpacing(3)
         self.topics = QButtonGroup(self)
         for i in REIHENFOLGE:
             if i in (0, 4, 7):
-                side.addSpacing(3)
-                _label(side, {0: "DIE ANSICHTEN", 4: "SIGNAL VERSTEHEN", 7: "VERTIEFEN"}[i], "section")
-            title = KAPITEL[i][0] if i == EINSTIEG else f"{i+1}    {KAPITEL[i][0]}"
-            btn = _button(side, title, lambda _, k=i: self.show_topic(k))
+                links.addSpacing(3)
+                _label(links, {0: "DIE ANSICHTEN", 4: "SIGNAL VERSTEHEN", 7: "VERTIEFEN"}[i], "section")
+            title = KAPITEL[i][0] if i >= EINSTIEG else f"{i+1}    {KAPITEL[i][0]}"
+            btn = _button(links, title, lambda _, k=i: self.show_topic(k))
             btn.setObjectName("topic")
             btn.setCheckable(True)
             btn.setMaximumHeight(40)
@@ -798,37 +973,60 @@ class Wissen(QDialog):
         self.next = _button(nav_row, "Weiter", self.advance)
         self.next.setObjectName("accent")
         self.show_topic(kapitel if kapitel in range(len(KAPITEL)) else 0)
+        self.topics.checkedButton().setFocus()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        # Erst nach dem Layout stehen die Positionen im schmalen Menü fest.
+        QTimer.singleShot(0, self, self._show_selection)
+
+    def _show_selection(self):
+        self.menu.ensureWidgetVisible(self.topics.checkedButton(), 0, 4)
 
     def show_topic(self, index):
         self.kapitel = self.image.kapitel = index
         self.topics.button(index).setChecked(True)
+        self._show_selection()
         _, question, intro, description, blocks = KAPITEL[index]
         self.question.setText(question)
         self.intro.setText(intro)
         self.image.setAccessibleName(question)
         self.image.setAccessibleDescription(description)
-        self.demo.setVisible(index in (2, 3))
-        if index in (2, 3):
-            titles = (("6 h kürzer", "Passende Periode", "6 h länger") if index == 2 else
-                      tuple(f"{hours} h" for hours, _ in WINDOWS96))
+        titles = {2: ("6 h kürzer", "Passende Periode", "6 h länger"),
+                  3: tuple(f"{hours} h" for hours, _ in WINDOWS96),
+                  MEHRSTUFIG: ("Runde 1", "Runde 2", "Runde 3")}.get(index)
+        self.demo.setVisible(bool(titles))
+        if titles:
             for i, title in enumerate(titles):
                 self.offsets.button(i).setText(title)
-            self.shift_demo(1)
+            self.shift_demo(0 if index == MEHRSTUFIG else 1)
         else:
             self.image.update()
         for j, (section, heading, body) in enumerate(self.blocks):
             section.setVisible(j < len(blocks))
             if j < len(blocks):
                 heading.setText(blocks[j][0])
+                body.setOpenExternalLinks(index == STERN_LADEN)
                 body.setText(blocks[j][1])
         self.position = REIHENFOLGE.index(index)
-        self.count.setText("Einstieg" if index == EINSTIEG else f"Kapitel {index+1} von {len(KAPITEL)-1}")
+        self.count.setText("Einstieg" if index >= EINSTIEG else f"Kapitel {index+1} von {EINSTIEG}")
         self.back.setEnabled(self.position > 0)
         self.next.setText("Weiter" if self.position+1 < len(REIHENFOLGE) else "Fertig")
         self.scroll.verticalScrollBar().setValue(0)
 
     def shift_demo(self, choice):
         self.offsets.button(choice).setChecked(True)
+        if self.kapitel == MEHRSTUFIG:
+            self.image.round_index = choice
+            text = ("Alle Messungen. Die blauen Täler von c wiederholen sich alle 7,64 Tage. "
+                    "Die Suche erkennt auch die kleinen Täler von b, doch sie stehen weit hinten.",
+                    "Die Termine von c sind ausgeblendet. Jetzt fällt d auf. Die tiefen Täler "
+                    "liegen knapp 15 Tage auseinander.",
+                    "Die Termine von c und d sind ausgeblendet. Jetzt liegen die flachen Täler "
+                    "von b mit rund 3,5 Tagen Abstand vorn.")
+            self.effect.setText(text[choice])
+            self.image.update()
+            return
         if self.kapitel == 3:
             self.image.duration, depth = WINDOWS96[choice]
             fraction = ("außerhalb", "zur Hälfte innerhalb", "ganz innerhalb")[choice]

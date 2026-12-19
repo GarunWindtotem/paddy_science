@@ -9,6 +9,8 @@ try {
     }
     & $Python -c "from archiv import verify; verify(complete=True)"
     if ($LASTEXITCODE -ne 0) { throw "FITS-Dateien fehlen oder sind veraendert." }
+    & $Python -c "from pathlib import Path; from lichtkurve.archivdaten import examples; examples(Path('beispiele'))"
+    if ($LASTEXITCODE -ne 0) { throw "Bitte die Beispiele mit python -m lichtkurve.archivdaten bereitstellen." }
     New-Item -ItemType Directory -Path build | Out-Null
     & $Python -m lichtkurve.app --icon build\kepler.ico
     if ($LASTEXITCODE -ne 0) { throw "Icon konnte nicht erstellt werden." }
@@ -23,6 +25,17 @@ try {
     New-Item -ItemType Directory -Path 'release\originale' | Out-Null
     New-Item -ItemType Directory -Path 'release\blind\ergebnisse' | Out-Null
     New-Item -ItemType Directory -Path 'release\lichtkurve\ergebnisse' | Out-Null
+    Copy-Item -LiteralPath 'lichtkurve\ergebnisse\kontrollen' -Destination 'release\lichtkurve\ergebnisse' -Recurse
+    foreach ($kic in @("8644288", "11904151", "11442793")) {
+        $src = Join-Path 'beispiele' $kic
+        $dest = Join-Path 'release\beispiele' $kic
+        New-Item -ItemType Directory -Path $dest | Out-Null
+        Copy-Item -LiteralPath (Join-Path $src 'quellen.csv') -Destination $dest
+        foreach ($row in (Import-Csv -LiteralPath (Join-Path $src 'quellen.csv'))) {
+            if ($row.file -notmatch '^kplr\d{9}-\d{13}_llc\.fits$') { throw "Ungueltige Beispieldatei" }
+            Copy-Item -LiteralPath (Join-Path $src $row.file) -Destination $dest
+        }
+    }
     foreach ($name in @("bls.csv","global96.csv","sign96.csv")) {
         Copy-Item -LiteralPath (Join-Path 'lichtkurve\ergebnisse' $name) -Destination 'release\lichtkurve\ergebnisse'
     }

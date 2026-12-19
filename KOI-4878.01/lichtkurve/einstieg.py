@@ -5,15 +5,16 @@ import numpy as np
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QRadialGradient
 from PySide6.QtWidgets import (
-    QFrame, QHBoxLayout, QProgressBar, QScrollArea, QSizePolicy,
-    QStackedWidget, QVBoxLayout, QWidget,
+    QComboBox, QFrame, QHBoxLayout, QProgressBar, QScrollArea, QSizePolicy,
+    QSpinBox, QStackedWidget, QVBoxLayout, QWidget,
 )
 
 from lichtkurve.ansicht import number
 from lichtkurve.automatik import FOLLOW_UP, TOP, run, write_csv
 from lichtkurve.grafiken import BLUE, GOLD, INK, LEFT, MUTED, RIGHT, line, text
-from lichtkurve.labor import button, card, label, row
+from lichtkurve.labor import CATALOG, button, card, label, row
 from lichtkurve.pruefung import Trial
+from lichtkurve.stufen import DEFAULT_ROUNDS, MAX_ROUNDS
 
 STYLE = """
 #hero { color: #11385f; font-size: 26px; font-weight: 650; }
@@ -32,7 +33,24 @@ STYLE = """
 
 
 def days(period):
-    return number(period, 3 if period < 10 else 2)
+    return number(period, 4 if period < 1 else 3 if period < 20 else 2)
+
+
+def catalog_overlap(finding):
+    """Reiner Lesehinweis für den verifizierten KOI-Stern, nach der Suche."""
+    peak = finding.peak
+    if abs(peak.period - CATALOG.period) > .01 * CATALOG.period:
+        return ""
+    times = np.array([event.center for event in finding.folded.events if event.good])
+    if not len(times):
+        return ""
+    phase = (times - CATALOG.epoch + CATALOG.period/2) % CATALOG.period - CATALOG.period/2
+    hits = np.count_nonzero(abs(phase)*24 < (peak.hours + CATALOG.hours)/2)
+    if hits == 1 and len(times) > 1:
+        return (f"Vergleich mit KOI-4878.01 (449,015 Tage)  ·  Nur eines von {len(times)} "
+                "auswertbaren Zeitfenstern überschneidet sich mit einem erwarteten Durchgang.")
+    return (f"Vergleich mit KOI-4878.01 (449,015 Tage)  ·  {hits} von {len(times)} auswertbaren "
+            "Zeitfenstern überschneiden sich mit erwarteten Durchgängen.")
 
 
 class Example(QWidget):
@@ -185,7 +203,8 @@ class ControlBar(QWidget):
 
     def assign(self, rate):
         self.rate = rate
-        self.setAccessibleName(f"{rate.hits} von {rate.n} Kontrollsuchen mindestens so stark")
+        self.setAccessibleName(f"{rate.hits} von {rate.n} Kontrollsuchen mindestens so stark" if rate else "")
+        self.setVisible(rate is not None)
         self.update()
 
     def paintEvent(self, event):
@@ -219,6 +238,9 @@ def observation(f):
 
 def interpretation(f):
     r = f.rate
+    if r is None:
+        return ("Über „Messungen ansehen“ und „Ganze Suche“ kannst du die übrigen Daten "
+                "mit zufällig verschobenen Messwerten vergleichen.")
     if r.low > FOLLOW_UP:
         return ("Für die Kontrolle verschieben wir die Helligkeitswerte zufällig. "
                 "Auch dann findet die Suche ähnlich starke Muster. Das spricht für eine mögliche Zufallserklärung.")
@@ -243,6 +265,7 @@ class AutoPage(QWidget):
         self.lab = lab
         self.worker = self.report = None
         self.selected = 0
+        self.round_index = 0
         self.cancelled = False
         self.stack = QStackedWidget()
         root = QVBoxLayout(self)
@@ -270,7 +293,19 @@ class AutoPage(QWidget):
         label(column, "AUTOMATISCHE SUCHE", "section")
         label(column, "Wird der Stern regelmäßig dunkler?", "hero", wrap=True)
         self.intro = label(column, "Ein Planet kann beim Vorbeiziehen etwas Sternenlicht verdecken. "
-                           "Die Suche prüft, ob sich solche kleinen Einbrüche wiederholen.", "explain", wrap=True)
+                           "Wir suchen erst den stärksten Einbruch, der sich wiederholt. "
+                           "Danach blenden wir ihn aus und suchen weiter.", "explain", wrap=True)
+        options = row(column)
+        label(options, "Suchrunden", "headline")
+        self.rounds = QSpinBox()
+        self.rounds.setAccessibleName("Anzahl der Suchrunden")
+        self.rounds.setRange(1, MAX_ROUNDS)
+        self.rounds.setValue(DEFAULT_ROUNDS)
+        self.rounds.setMinimumWidth(76)
+        self.rounds.setToolTip("Eine Runde zeigt die ursprüngliche Suche. Jede weitere blendet das bisher stärkste Muster aus.")
+        options.addWidget(self.rounds)
+        button(options, "Wie funktioniert das?", lambda: self.help_requested.emit())
+        options.addStretch()
         controls = row(column)
         self.start = button(controls, "Suche starten", self.start_or_stop)
         self.start.setObjectName("start")
@@ -291,8 +326,8 @@ class AutoPage(QWidget):
         steps.setSpacing(20)
         for title, description in (
             ("1   Muster suchen", "Die Suche probiert viele Zeitabstände aus. Du musst keine Umlaufzeit vorgeben."),
-            ("2   Termine vergleichen", "War der Stern jedes Mal dunkler? Lücken bleiben offen und zählen nicht als Messung."),
-            ("3   Zufall prüfen", "Wie oft findet eine Suche auch bei verschobenen Helligkeiten ein ähnlich starkes Muster?"),
+            ("2   Weiter suchen", "Schwächere Muster können sichtbar werden, sobald wir die stärksten Einbrüche weglassen."),
+            ("3   Hinweise prüfen", "Wie oft war der Stern dunkler? Könnte ein ähnlich starkes Muster durch Zufall entstehen?"),
         ):
             col = QVBoxLayout()
             col.setSpacing(6)
@@ -308,9 +343,22 @@ class AutoPage(QWidget):
         base = QHBoxLayout(page)
         base.setContentsMargins(0, 0, 0, 0)
         base.setSpacing(12)
-        left = card(base, width=248)
-        left.setSpacing(5)
-        label(left, "STÄRKSTE TREFFER", "section")
+        left = card(base, width=244)
+        left.setSpacing(4)
+        self.view = QComboBox()
+        self.view.addItems(["Suchrunden", "Erster Lauf"])
+        self.view.setAccessibleName("Ergebnisansicht")
+        self.view.currentIndexChanged.connect(self.change_view)
+        left.addWidget(self.view)
+        self.round_title = label(left, "STÄRKSTER JE RUNDE", "section")
+        self.round_choices = []
+        for i in range(MAX_ROUNDS):
+            btn = button(left, "", lambda _, i=i: self.show_round(i))
+            btn.setObjectName("finding")
+            btn.setCheckable(True)
+            self.round_choices.append(btn)
+        self.overview = label(left, wrap=True)
+        self.original_title = label(left, "STÄRKSTE TREFFER", "section")
         self.choices = []
         for i in range(TOP+2):
             if i == TOP:
@@ -321,6 +369,7 @@ class AutoPage(QWidget):
             self.choices.append(btn)
         self.all = button(left, "Alle Treffer", lambda: self.details.emit(1))
         left.addStretch()
+        self.options = button(left, "Suchrunden ändern", self.configure)
         self.repeat = button(left, "Suche wiederholen", self.start_or_stop)
         paper = card(base, 1)
         heading = row(paper)
@@ -337,6 +386,7 @@ class AutoPage(QWidget):
         body = QVBoxLayout(content)
         body.setContentsMargins(2, 4, 10, 4)
         body.setSpacing(7)
+        self.removed = label(body, name="caption", wrap=True)
         self.evidence = label(body, name="headline", wrap=True)
         self.timeline = Dates()
         body.addWidget(self.timeline)
@@ -363,21 +413,47 @@ class AutoPage(QWidget):
         height = self.height()
         self.profile.setVisible(height >= 610 and self.profile.finding is not None
                                 and self.profile.finding.folded.n > 0)
-        self.profile.setFixedHeight(max(106, min(260, height-495)))
+        extra = (28 if not self.removed.isHidden() else 0) + (40 if not self.shared.isHidden() else 0)
+        self.profile.setFixedHeight(max(106, min(260, height-495-extra)))
         self.scroll.widget().layout().setSpacing(4 if height < 520 else 8)
         self.timeline.setFixedHeight(65 if height < 520 else 72)
 
     def reset(self):
         self.report = None
+        self.selected = self.round_index = 0
+        self.profile.finding = self.timeline.finding = None
         self.stack.setCurrentIndex(0)
         self.back.hide()
         self.alert.hide()
         self.status.setText("Deine Kepler-Daten sind geladen. Du brauchst nichts einzustellen.")
 
+    def configure(self):
+        self.stack.setCurrentIndex(0)
+        self.back.show()
+        self.alert.hide()
+        self.rounds.setFocus()
+        self.updated.emit()
+
     def show_previous(self):
         if self.report and self.report.findings:
             self.stack.setCurrentIndex(1)
             self.updated.emit()
+
+    def add_comparison(self, result):
+        """Nur passende Rotationskontrollen einer bislang ungeprüften Runde ergänzen."""
+        if not self.report or result.method != "rotate":
+            return
+        current = self.current
+        if (current.controls is not None or current.data is not self.lab.data
+                or current.bounds != (result.lo, result.hi) or current.peaks[0] != result.original):
+            return
+        current.controls = result
+        for finding in current.findings:
+            finding.rate = result.stats(finding.peak.score)
+        self.round_choices[self.round_index].setToolTip(
+            f"Runde {self.round_index+1}  ·  {current.findings[0].conclusion}")
+        # Keine neue Auswahl auslösen, solange der Nutzer noch in der Prüfung ist.
+        self.present(self.selected, f"Runde {self.round_index+1}", notify=False)
 
     def start_or_stop(self):
         if self.worker:
@@ -394,9 +470,10 @@ class AutoPage(QWidget):
         self.progress.show()
         self.status.setText("Die Messzeiten und die Abdeckung werden geprüft.")
         self.start.setText("Abbrechen")
+        self.rounds.setEnabled(False)
         lab = self.lab
-        self.worker = Trial(partial(run, lab.data, lab.ppm, lab.results_dir if lab.archive else None,
-                                    stage=self.stage.emit))
+        self.worker = Trial(partial(run, lab.full_data, lab.full_ppm, lab.results_dir if lab.archive else None,
+                                    presets=lab.results_dir, rounds=self.rounds.value(), stage=self.stage.emit))
         self.worker.progress.connect(self.progress.setValue)
         self.worker.finished.connect(self.finished)
         self.busy.emit(True)
@@ -406,6 +483,7 @@ class AutoPage(QWidget):
     def finished(self):
         job, self.worker = self.worker, None
         self.start.setEnabled(True)
+        self.rounds.setEnabled(True)
         self.start.setText("Suche starten")
         self.progress.hide()
         self.status.setText("Du kannst die Suche jederzeit neu starten.")
@@ -422,31 +500,68 @@ class AutoPage(QWidget):
             self.alert.show()
         else:
             self.report = result
+            for i, current in enumerate(result.rounds):
+                peak = current.peaks[0]
+                btn = self.round_choices[i]
+                btn.setText(f"{i+1}    ·    {days(peak.period)} Tage")
+                btn.setToolTip(f"Runde {i+1}  ·  {current.findings[0].conclusion}")
             for i, btn in enumerate(self.choices):
-                btn.setVisible(i < len(result.findings))
                 if i < len(result.findings):
                     f = result.findings[i]
                     btn.setText(f"{f.peak.rank}    ·    {days(f.peak.period)} Tage")
                     btn.setToolTip(f"Rang {f.peak.rank} im Suchlauf. {f.conclusion}.")
-            self.compare.setVisible(len(result.findings) > TOP)
+            self.overview.setText(result.empty_reason or "Jede Runde zeigt das stärkste übrige Muster. "
+                                  "Mehrere Muster können dieselbe Ursache haben.")
             self.stack.setCurrentIndex(1)
-            self.show_finding(result.preferred)
+            self.view.blockSignals(True)
+            self.view.setCurrentIndex(int(not result.later))
+            self.view.blockSignals(False)
+            self.change_view()
         self.busy.emit(False)
         self.updated.emit()
         job.deleteLater()
 
+    @property
+    def current(self):
+        return self.report.rounds[self.round_index]
+
+    def change_view(self):
+        staged = self.view.currentIndex() == 0
+        self.round_title.setVisible(staged)
+        self.overview.setVisible(staged or bool(self.report.empty_reason))
+        self.original_title.setVisible(not staged)
+        for i, btn in enumerate(self.round_choices):
+            btn.setVisible(staged and i < len(self.report.rounds))
+        self.compare.setVisible(not staged and len(self.report.findings) > TOP)
+        for i, btn in enumerate(self.choices):
+            btn.setVisible(not staged and i < len(self.report.findings))
+        if staged:
+            self.show_round(0)
+        else:
+            self.show_finding(self.report.preferred)
+
+    def show_round(self, index):
+        self.round_index = index
+        for i, btn in enumerate(self.round_choices):
+            btn.setChecked(i == index)
+        self.present(0, f"Runde {index+1}")
+
     def show_finding(self, index):
+        self.round_index = 0
+        self.present(index, "Zum Vergleich" if self.report.findings[index].comparison else f"Rang {index+1}")
+
+    def present(self, index, context, *, notify=True):
         self.selected = index
-        f = self.report.findings[index]
+        current = self.current
+        f = current.findings[index]
         for i, btn in enumerate(self.choices):
             btn.setChecked(i == index)
         self.title.setText(f"Alle {days(f.peak.period)} Tage")
-        context = "Zum Vergleich" if f.comparison else f"Rang {f.peak.rank}"
-        if not f.comparison and all(x.rate.low > FOLLOW_UP for x in self.report.findings if not x.comparison):
-            verdict = "Keiner der stärksten Treffer liefert einen klaren Hinweis auf einen Planeten."
-        else:
-            verdict = f.conclusion
-        self.conclusion.setText(f"{context}   ·   {verdict}")
+        self.conclusion.setText(f"{context}   ·   {f.conclusion}")
+        hidden = [days(r.peaks[0].period) for r in self.report.rounds[:self.round_index]]
+        self.removed.setVisible(bool(hidden))
+        self.removed.setText(f"Ausgeblendet für diese Runde  ·  {' / '.join(hidden)} Tage. "
+                             "Die ursprüngliche Lichtkurve bleibt vollständig.")
         n = f.folded.n
         self.evidence.setText(f"Bei {f.dimmer} von {n} auswertbaren Terminen war der Stern dunkler."
                               if n else "Für die erwarteten Termine fehlen Messwerte.")
@@ -454,20 +569,29 @@ class AutoPage(QWidget):
         self.profile.finding = f
         self.profile.setToolTip(f"Mittlere Helligkeit in Abschnitten von {number(f.folded.bin_hours)} Stunden. "
                                 "Gelb markiert die geprüfte Dauer. Die gestrichelte Linie zeigt die Vergleichshelligkeit.")
-        self.adapt_graph()
         self.profile.update()
         self.reading.setText(observation(f))
-        self.control_title.setText(f"In {f.rate.hits} von {f.rate.n} Kontrollsuchen war ein Treffer mindestens so stark.")
+        self.control_title.setText(f"In {f.rate.hits} von {f.rate.n} Kontrollsuchen war ein Treffer mindestens so stark."
+                                   if f.rate else "Für diese Runde fehlt noch der Zufallsvergleich.")
         self.control_bar.assign(f.rate)
-        self.meaning.setText(interpretation(f))
+        self.meaning.setText(interpretation(f) + (" Der Vergleich gilt nur für die übrigen Messungen."
+                                                if hidden and f.rate else ""))
         others = [days(p.period) for p in f.shared]
         periods = " und ".join([", ".join(others[:-1]), others[-1]]) if len(others) > 1 else "".join(others)
-        self.shared.setText(f"Ein Teil der Messpunkte steckt auch im Ergebnis für {periods} Tage.")
-        self.shared.setVisible(bool(f.shared))
-        origin = "Gespeicherte Kontrollsuchen" if self.report.saved else "Neu berechnete Kontrollsuchen"
-        self.origin.setText(f"{number(self.report.measurements, 0)} Messwerte in der Suche   ·   {origin}")
+        notes = []
+        if self.lab.archive:
+            notes.append(catalog_overlap(f))
+        if f.shared and self.view.currentIndex() == 1:
+            notes.append(f"Ein Teil der Messpunkte steckt auch im Ergebnis für {periods} Tage.")
+        self.shared.setText(" ".join(filter(None, notes)))
+        self.shared.setVisible(bool(self.shared.text()))
+        self.adapt_graph()
+        origin = ("Gespeicherte Kontrollsuchen" if current.saved else
+                  "Neu berechnete Kontrollsuchen" if current.controls else "Ohne Kontrollsuche")
+        self.origin.setText(f"{number(current.measurements, 0)} Messwerte in der Suche   ·   {origin}")
         self.scroll.verticalScrollBar().setValue(0)
-        self.picked.emit()
+        if notify:
+            self.picked.emit()
 
     def write_csv(self, path):
         write_csv(path, self.report, self.lab.data.kic)

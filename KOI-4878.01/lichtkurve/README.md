@@ -1,10 +1,23 @@
 # Kepler · Lichtkurven
 
-**Starte lokal `release\KeplerLichtkurve.exe` aus dem Ordner `KOI-4878.01`.** Für einen anderen Rechner die EXE mit `_internal`, `originale`, `blind`, `lichtkurve` und `quellen.csv` mitnehmen. Das Programm arbeitet offline. Die [Quellenliste](../quellen.csv) enthält die Prüfsummen aller 30 Archivprodukte. Die Originaldaten und die gebaute Windows-Version bleiben lokal.
+**Starte lokal `release\KeplerLichtkurve.exe` aus dem Ordner `KOI-4878.01`.** Für einen anderen Rechner die EXE mit `_internal`, `originale`, `beispiele`, `blind`, `lichtkurve` und `quellen.csv` mitnehmen. Die vier mitgelieferten Sterne funktionieren offline. Die [Quellenliste](../quellen.csv) enthält die Prüfsummen der 30 Archivprodukte zu KIC 11804437. Die drei weiteren Beispiele haben je eine eigene Quellenliste. FITS-Daten und Windows-Version bleiben lokal.
+
+## Einen anderen Stern laden
+
+1. Öffne **Stern laden**. Markiere **Kepler-18** und wähle **Öffnen**. Auch Kepler-10, Kepler-90 und KOI-4878.01 stehen zur Auswahl.
+2. Klicke **Suche starten**. Unter **Suchrunden** siehst du die jeweils stärkste Serie von Einbrüchen, unter **Erster Lauf** die ursprüngliche Rangliste. **Wissen → Mehrstufige Suche** zeigt an Kepler-18, wie sich die drei Signale trennen lassen.
+3. Für einen weiteren Stern suchst du im [NASA Exoplanet Archive](https://exoplanetarchive.ipac.caltech.edu/) nach seinem Namen. Suche in der Übersicht mit **Strg+F** nach **KepID**. Bei [Kepler-22](https://exoplanetarchive.ipac.caltech.edu/overview/Kepler-22) ist das **10593626**.
+4. Gib unter **Stern laden** diese Ziffern ein und wähle **Herunterladen**. Sobald die Daten geöffnet sind, klicke auf **Suche starten**. Zu einer KIC-Nummer gehören alle Planeten desselben Sterns. Bei einem neuen Stern dauern die 19 Kontrollsuchen meist mehrere Minuten.
+
+![Sternauswahl und Download](ergebnisse/sterne.png)
+
+Der Abruf holt alle verfügbaren Langzeit-Lichtkurven der ursprünglichen Kepler-Mission von [MAST](https://archive.stsci.edu/missions-and-data/kepler). Standardmäßig liegt der lokale Bestand unter `%LOCALAPPDATA%\KeplerLichtkurve\Lichtkurven\<KIC>`. **Downloadordner öffnen** zeigt ihn im Explorer. Nach dem Download sind die Daten auch ohne Internet verfügbar. Das Programm prüft unter anderem die FITS-Prüfsummen, die Sternnummer und die Quartale. Schlägt die Prüfung fehl, bleibt der bisherige Stern geöffnet. Für einen erneuten Download kannst du einen defekten Ordner umbenennen. Bei einer falschen KIC-Nummer oder fehlenden Langzeitmessungen kann MAST keine passenden Daten liefern.
+
+![Wie sich ein kleinerer Einbruch nach dem Ausblenden zeigt](ergebnisse/suchrunden.png)
 
 ## Ein Klick für die erste Einschätzung
 
-Nach dem Öffnen sind die Kepler-Daten schon geladen. Klicke auf **Suche starten**. Du brauchst weder eine Umlaufzeit noch die Dauer eines Einbruchs zu kennen. Bei **Abbrechen** kannst du zum letzten vollständigen Ergebnis zurückkehren.
+Nach dem Öffnen sind die Kepler-Daten schon geladen. Klicke auf **Suche starten**. Du brauchst weder eine Umlaufzeit noch die Dauer eines Einbruchs zu kennen. Bei **Abbrechen** kannst du zum letzten vollständigen Ergebnis zurückkehren. Die Voreinstellung umfasst drei Runden. Mit **Suchrunden ändern** wählst du eine bis fünf. [Ergebnisse zu KOI-4878.01 und Grenzen der Methode](suchrunden.md)
 
 ![Einstieg mit einem Beispiel für drei Verdunkelungen](ergebnisse/automatik.png)
 
@@ -22,7 +35,7 @@ Nach dem Öffnen sind die Kepler-Daten schon geladen. Klicke auf **Suche starten
 
 Die Automatik berechnet die [BLS-Suche](#woher-kommen-die-spitzen) jedes Mal neu. Sie verwendet die korrigierten Messungen mit Qualitätsflag 0 und prüft Zeitabstände von einem halben Tag bis zur halben nutzbaren Messspanne, höchstens 735 Tage. Beim Stern KIC 11804437 sind das 60.755 Abstände und 34.777 Messwerte. Anschließend prüft das Programm die fünf stärksten Treffer einzeln. Rang 1 bedeutet nur, dass dieser Treffer in der Suche am stärksten war.
 
-Für die vollständigen Beispieldaten zeigt **Zum Vergleich** zwei weitere Treffer aus demselben Lauf. Die frühere 316,855-Tage-Periode und die 449,015-Tage-Katalogperiode dienen erst nach der Suche als Orientierung. Es erscheint der jeweils nächstgelegene Treffer innerhalb von 0,25 Tagen, wenn er noch nicht in der Auswahl steht. Verschiedene Perioden können dieselben Messpunkte nutzen. Zum Beispiel enthalten die Ergebnisse für 462,64, 243,44 und 316,88 Tage alle denselben Einbruch in Quartal 7.
+Für die vollständigen Originaldaten von KIC 11804437 zeigt **Erster Lauf → Zum Vergleich** zwei weitere Treffer aus demselben Lauf. Die frühere 316,855-Tage-Periode und die 449,015-Tage-Katalogperiode dienen erst nach der Suche als Orientierung. Es erscheint der jeweils nächstgelegene Treffer innerhalb von 0,25 Tagen, wenn er noch nicht in der Auswahl steht. Verschiedene Perioden können dieselben Messpunkte nutzen. Zum Beispiel enthalten die Ergebnisse für 462,64, 243,44 und 316,88 Tage alle denselben Einbruch in Quartal 7.
 
 | Rang | Zeitabstand | Dunkler / auswertbar | Kontrollsuchen mindestens gleich stark |
 |---:|---:|---:|---:|
@@ -40,7 +53,7 @@ Die [Tabelle zum Nachrechnen](ergebnisse/automatik.csv) enthält auch die Tiefe 
 
 Als einfache Vorauswahl gelten drei Bedingungen. Mindestens drei Termine müssen auswertbar sein. Bei mehr als der Hälfte muss der Stern dunkler sein und der mittlere Lichtverlust muss auch ohne den stärksten Einbruch positiv bleiben. Zusätzlich soll die geschätzte Fehlalarmrate für die ganze Suche höchstens 5 % betragen. Das ist eine gewählte Arbeitsgrenze für die Nachprüfung. Daraus lässt sich keine Wahrscheinlichkeit für einen Planeten ableiten.
 
-Zur Schätzung teilt das Programm die Zahl mindestens gleich starker Kontrollsuchen plus eins durch die Zahl aller Kontrollen plus eins. Wenn die Schätzung über 5 % liegt, das 95-%-Wilson-Intervall der simulierten Häufigkeit aber bis unter diese Grenze reicht, weist die Automatik bei wiederholbaren Einbrüchen auf die Unsicherheit hin. Bei den Beispieldaten stammen die 99 Kontrollen aus der [vollständigen Kontrollrechnung](signal96.md). Vor ihrer Verwendung prüft das Programm die Dateien, die Suchgrenzen und den stärksten neu berechneten Treffer. Ohne passenden Vergleich rechnet es 19 Kontrollsuchen im Hintergrund. Das ist ein erster, grober Test und kann mehrere Minuten dauern. Über **Signalprüfung → Ganze Suche** kannst du mehr Kontrollen durchführen. Die automatische Zusammenfassung bleibt beim ursprünglichen Lauf.
+Zur Schätzung teilt das Programm die Zahl mindestens gleich starker Kontrollsuchen plus eins durch die Zahl aller Kontrollen plus eins. Wenn die Schätzung über 5 % liegt, das 95-%-Wilson-Intervall der simulierten Häufigkeit aber bis unter diese Grenze reicht, weist die Automatik bei wiederholbaren Einbrüchen auf die Unsicherheit hin. Für den ersten Lauf bei KIC 11804437 stammen die 99 Kontrollen aus der [vollständigen Kontrollrechnung](signal96.md). Für die drei weiteren Beispiele sowie die Runden 2 und 3 aller vier Sterne stehen je 19 Kontrollen bereit. Die Zuordnung prüft die Messreihe, die Kontrolldatei, die Suchgrenzen und den stärksten neu berechneten Treffer. Ohne passenden Vergleich rechnet das Programm in Runde 1 selbst 19 Kontrollen. Das kann mehrere Minuten dauern. Bei weiteren Runden ohne Vergleich öffnest du **Messungen ansehen → Ganze Suche**. Eine fehlende Kontrolle kannst du dort ergänzen. Die automatische Einordnung berücksichtigt den ersten passenden Vergleich mit verschobenen Messwerten.
 
 Eine Verschiebung kann echte Ereignisse mitnehmen, besonders bei wenigen zusammenhängenden Abschnitten. Außerdem können Sterne oder die Kamera selbst Helligkeitsschwankungen verursachen. Die Suche kann schwache Planeten übersehen. Ein auffälliges Ergebnis braucht eigene Nachbeobachtungen.
 
@@ -57,7 +70,7 @@ Eine Verschiebung kann echte Ereignisse mitnehmen, besonders bei wenigen zusamme
 
 ![Die überlagerten Termine des Katalogkandidaten mit gemeinsamer Zeitachse](ergebnisse/phasen.png)
 
-**Wissen** öffnet jeweils das zur Ansicht passende Kapitel. Auf den bebilderten Einstieg folgen zehn Kapitel zu den Ansichten, Einzelterminen und Zufallstests. Im Beispiel zur Signalprüfung kannst du das gelbe Fenster an den Messwerten des 96-Tage-Treffers verändern.
+**Wissen** öffnet jeweils das zur Ansicht passende Kapitel. Auf die bebilderten Einstiege zur Automatik, zur mehrstufigen Suche und zum Laden weiterer Sterne folgen zehn Kapitel zu den Ansichten, Einzelterminen und Zufallstests. Im Beispiel zur Signalprüfung kannst du das gelbe Fenster an den Messwerten des 96-Tage-Treffers verändern.
 
 ![Wie ein Mittelwert am Fensterrand zustande kommt](ergebnisse/wissen96.png)
 
@@ -137,6 +150,7 @@ Unter Windows im Ordner `KOI-4878.01` mit Python 3.13 ausführen.
 py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r lichtkurve\requirements.txt
 .\.venv\Scripts\python.exe archiv.py
+.\.venv\Scripts\python.exe -m lichtkurve.archivdaten
 .\.venv\Scripts\python.exe -m lichtkurve.app
 .\.venv\Scripts\python.exe -m unittest discover -s lichtkurve -t .
 .\.venv\Scripts\python.exe -m lichtkurve.app --self-test
@@ -146,7 +160,7 @@ Für die [Vergleichsgrafik](ergebnisse/fenster.png) zusätzlich die Abhängigkei
 
 ## Windows-Build
 
-Getestet mit NumPy 2.2.4, Astropy 8.0.3, PySide6-Essentials 6.11.1 und PyInstaller 6.20.0. Das Skript erwartet freie Ordnernamen `build`, `dist` und `release`. Es prüft vorab alle 30 Prüfsummen und startet die fertige EXE mit `--self-test` direkt aus `release`. Dieser Test öffnet die Oberfläche mit dem unsichtbaren Qt-Ausgabetreiber, lädt die Daten und bedient die wichtigsten Schaltflächen.
+Getestet mit NumPy 2.2.4, Astropy 8.0.3, PySide6-Essentials 6.11.1 und PyInstaller 6.20.0. Das Skript erwartet freie Ordnernamen `build`, `dist` und `release`. Es prüft die Originaldaten und alle drei Beispielordner und startet die fertige EXE mit `--self-test` direkt aus `release`. Der Test öffnet die Oberfläche mit dem unsichtbaren Qt-Ausgabetreiber, sucht über drei Runden, prüft die Detailansichten und wechselt zwischen den Sternen.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install pyinstaller==6.20.0
